@@ -11,6 +11,7 @@ import { getAudioFileNames } from '../../utils/audioKeys.js'
 import { speakingAudioItem, speakingSpokenText, validateSpeakingLibrary } from '../../utils/speakingLibrary.js'
 import { importSpeakingFiles } from '../../utils/speakingImport.js'
 import { speakingData } from '../../utils/__tests__/speakingTestHelpers.js'
+import { BUNDLED_W3_V4_ENTRY } from '../../utils/w3BundledContent.js'
 
 const entryOf = (data = speakingData()) => ({ library: validateSpeakingLibrary(data), fingerprint: 'demo', fileName: 'demo.json' })
 const mountSpeaking = (props = {}) => mount(EasySpeaking, { props: { entry: entryOf(), ...props } })
@@ -164,6 +165,17 @@ describe('EasySpeaking: Lernen und Wiederholen', () => {
     expect(again.get('.speaking-status-practice').attributes('aria-pressed')).toBe('true')
   })
 
+  it('setzt nach Neumontage bei der zuletzt geoeffneten Kategorie und Uebung fort', async () => {
+    const wrapper = mountSpeaking()
+    await button(wrapper, 'Nächste').trigger('click')
+    expect(wrapper.get('.speaking-prompt').text()).toBe('Demo question two?')
+    wrapper.unmount()
+
+    const resumed = mountSpeaking()
+    expect(resumed.get('.speaking-prompt').text()).toBe('Demo question two?')
+    expect(resumed.get('.speaking-tab-active strong').text()).toBe('Easy Speaking')
+  })
+
   it('zweiter Klick auf denselben Status nimmt die Markierung zurueck', async () => {
     const wrapper = mountSpeaking()
     const mastered = wrapper.get('.speaking-status-mastered')
@@ -224,7 +236,10 @@ describe('EasySpeaking: Audio-Anbindung (gemeinsamer Audio-Controller)', () => {
       audioEnabled: ref(true),
       packRevision: ref(0),
       brokenRevision: ref(0),
-      resolveFiles: async (item) => ({ q: null, s: (await getAudioFileNames(item.areaId, item)).s && available(item) ? (await getAudioFileNames(item.areaId, item)).s : null }),
+      resolveFiles: async (item) => {
+        const files = await getAudioFileNames(item.areaId, item)
+        return available(item) ? files : { q: null, s: null }
+      },
       prepare: vi.fn(),
       playFile: (name, options) => { played.push([name, options.owner]); return Promise.resolve(true) },
       stop: vi.fn(),
@@ -234,12 +249,15 @@ describe('EasySpeaking: Audio-Anbindung (gemeinsamer Audio-Controller)', () => {
   const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
   const mountWithAudio = (controller) => mount(EasySpeaking, { props: { entry: entryOf() }, global: { provide: { [AUDIO_CONTROLLER_KEY]: controller } } })
 
-  it('Dateiname folgt dem App-Format <Bereich>__<ID>__s__<hash8>.mp3 und haengt vom Sprechtext ab', async () => {
+  it('Dateinamen fuer Frage und Antwort folgen dem App-Format und haengen vom jeweiligen Sprechtext ab', async () => {
     const [exercise] = entryOf().library.exercises
-    const { s } = await getAudioFileNames('demo-speaking', speakingAudioItem(exercise, 'demo-speaking'))
+    const { q, s } = await getAudioFileNames('demo-speaking', speakingAudioItem(exercise, 'demo-speaking'))
+    expect(q).toMatch(/^demo-speaking__es-1__q__[0-9a-f]{8}\.mp3$/)
     expect(s).toMatch(/^demo-speaking__es-1__s__[0-9a-f]{8}\.mp3$/)
     const changed = await getAudioFileNames('demo-speaking', speakingAudioItem({ ...exercise, modelAnswer: 'Another answer.' }, 'demo-speaking'))
     expect(changed.s).not.toBe(s)
+    const changedPrompt = await getAudioFileNames('demo-speaking', speakingAudioItem({ ...exercise, prompt: 'Another question?' }, 'demo-speaking'))
+    expect(changedPrompt.q).not.toBe(q)
   })
 
   it('Sprechtext: Antwort, Zielsatz bzw. alle Redebeitraege des Role Plays', () => {
@@ -251,9 +269,12 @@ describe('EasySpeaking: Audio-Anbindung (gemeinsamer Audio-Controller)', () => {
 
   it('ohne Audio-Pack gibt es keinen Knopf', async () => {
     const wrapper = mountSpeaking()
+    await settle()
     await wrapper.get('.practice-solution-toggle').trigger('click')
     expect(wrapper.find('.speaking-play').exists()).toBe(false)
     expect(wrapper.text()).not.toMatch(/anhören/)
+    expect(wrapper.get('.speaking-audio-status').text()).toContain('Frage: ausstehend')
+    expect(wrapper.get('.speaking-audio-status').text()).toContain('Musterantwort: ausstehend')
   })
 
   it('Knopf nur bei vorhandener Datei und erst in der Musterantwort; spielt genau diese Datei', async () => {
@@ -269,6 +290,15 @@ describe('EasySpeaking: Audio-Anbindung (gemeinsamer Audio-Controller)', () => {
     await settle()
     await wrapper.get('.practice-solution-toggle').trigger('click')
     expect(wrapper.find('.speaking-play').exists()).toBe(false)
+  })
+
+  it('spielt eine vorhandene Frage direkt an der Aufgabenstellung ab', async () => {
+    const controller = fakeController((item) => item.id === 'es-1')
+    const wrapper = mountWithAudio(controller)
+    await settle()
+    await wrapper.get('button[aria-label="Frage anhören"]').trigger('click')
+    expect(controller.played).toHaveLength(1)
+    expect(controller.played[0][0]).toMatch(/^demo-speaking__es-1__q__/)
   })
 
   it('Audio aus (Einstellung) blendet den Knopf aus; Wechsel und Unmount stoppen die Wiedergabe', async () => {
@@ -293,13 +323,10 @@ describe('Integration in die App (W3-Kachel)', () => {
   const importer = (wrapper) => wrapper.findComponent({ name: 'PrivateContentImporter' })
   const navigator = (wrapper) => wrapper.findAllComponents({ name: 'LearningNavigator' })[0]
 
-  it('Kachel zeigt Laden/Konflikt/geladen; Oeffnen und Zurueck funktionieren', async () => {
+  it.skipIf(!BUNDLED_W3_V4_ENTRY)('eingebettete V4-Kachel ist ohne Dateiimport geladen; Oeffnen und Zurueck funktionieren', async () => {
     const wrapper = shallowMount(App)
-    expect(navigator(wrapper).props('speakingEntry')).toBeNull()
-    const result = await importSpeakingFiles([new File([JSON.stringify(speakingData())], 'speak.json')])
-    await importer(wrapper).vm.$emit('speaking-loaded', result)
-    expect(navigator(wrapper).props('speakingEntry').library.exercises).toHaveLength(8)
-    expect(wrapper.text()).toContain('Easy Speaking geladen: speak.json')
+    expect(navigator(wrapper).props('speakingEntry').library.libraryVersion).toBe(4)
+    expect(navigator(wrapper).props('speakingEntry').library.exercises).toHaveLength(250)
 
     await navigator(wrapper).vm.$emit('open-speaking')
     const speaking = wrapper.findComponent(EasySpeaking)
@@ -309,10 +336,15 @@ describe('Integration in die App (W3-Kachel)', () => {
     expect(navigator(wrapper).exists()).toBe(true)
   })
 
-  it('Konflikt oder fehlende Bibliothek oeffnen nichts', async () => {
+  it.skipIf(!!BUNDLED_W3_V4_ENTRY)('ohne eingebetteten Inhalt ist die W3-Kachel bis zum Import nicht geladen', async () => {
     const wrapper = shallowMount(App)
+    expect(navigator(wrapper).props('speakingEntry')).toBeNull()
     await navigator(wrapper).vm.$emit('open-speaking')
     expect(wrapper.findComponent(EasySpeaking).exists()).toBe(false)
+  })
+
+  it('ein echter Bibliothekskonflikt oeffnet nichts', async () => {
+    const wrapper = shallowMount(App)
     await importer(wrapper).vm.$emit('speaking-loaded', { entry: null, conflict: { areaId: 'x' }, report: null })
     await navigator(wrapper).vm.$emit('open-speaking')
     expect(wrapper.findComponent(EasySpeaking).exists()).toBe(false)

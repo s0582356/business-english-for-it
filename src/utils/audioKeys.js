@@ -10,8 +10,14 @@
 
 import { sha256Hex } from './sha256.js'
 import { getSpokenTexts } from './audioText.js'
+import { ACTIVE_W3_AUDIO_PROFILE, STAGED_W3_AUDIO_PROFILE } from './w3PackReference.js'
 
 export const AUDIO_PROFILE = 'kokoro-bf_emma-v1'
+// W3 Speaking V2 uses the British Anna/Stuart Bell recordings from audio production 150.
+// AUDIO_PROFILE remains the legacy default for every other area.
+export const W3_AUDIO_PROFILE = ACTIVE_W3_AUDIO_PROFILE
+// Lokal importfreigegeben, aber nicht aktiv. Die Profilaktivierung bleibt ein eigener Freigabeschritt.
+export const NEXT_W3_AUDIO_PROFILE = STAGED_W3_AUDIO_PROFILE
 export const AUDIO_EXTENSION = '.mp3'
 export const AUDIO_KIND_QUESTION = 'q'
 export const AUDIO_KIND_SOLUTION = 's'

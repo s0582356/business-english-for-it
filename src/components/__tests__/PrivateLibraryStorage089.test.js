@@ -9,6 +9,7 @@ import { PROGRESS_STORAGE_KEY, getItemStatus, recordItemResult } from '../../uti
 import { createPrivateLibraryStore } from '../../utils/privateLibraryStore.js'
 import { STORED_MARKER_KEY } from '../../utils/privateLibraryPersistence.js'
 import { coachLibraryData } from '../../utils/__tests__/coachTestHelpers.js'
+import { fakeMp3, practiceData } from '../../utils/__tests__/practiceTestHelpers.js'
 import { fileOf, freshEnvironment, quizData, quotaError, resetIndexedDb } from '../../utils/__tests__/privateStorageTestHelpers.js'
 
 const mounted = []
@@ -107,13 +108,20 @@ describe('Speichern und Wiederherstellen nach Neustart', () => {
   it('Lerncoach, Uebungen und Quiz-Bibliothek werden gemeinsam gespeichert und wiederhergestellt', async () => {
     const first = mountApp()
     await settled(first)
-    await chooseFiles(first, [fileOf(quizData(), 'quiz.json'), fileOf(coachLibraryData(), 'coach.json')])
-    expect(await storedKeys()).toEqual(['coach@1', 'quiz:test-area@1'])
+    await chooseFiles(first, [fileOf(quizData(), 'quiz.json'), fileOf(coachLibraryData(), 'coach.json'), fileOf(practiceData(), 'practice.json')])
+    expect(await storedKeys()).toEqual(['coach@1', 'practice@1', 'quiz:test-area@1'])
 
     const second = await restart(first)
     expect(activeAreas(second)).toEqual(['test-area'])
     expect(navigator(second).props('coachEntry')).not.toBeNull()
-    expect(second.findAll('[data-stored-status]').map((node) => node.text())).toEqual(['✓ In dieser Sitzung einsatzbereit – Version 1', '✓ In dieser Sitzung einsatzbereit – Version 1'])
+    expect(second.findAll('[data-stored-status]').map((node) => node.text())).toEqual(['✓ In dieser Sitzung einsatzbereit – Version 1', '✓ In dieser Sitzung einsatzbereit – Version 1', '✓ In dieser Sitzung einsatzbereit – Version 1'])
+  })
+
+  it('Audio-Dateien (.mp3) werden nicht gespeichert, nur die JSON-Bibliothek', async () => {
+    const first = mountApp()
+    await settled(first)
+    await chooseFiles(first, [fileOf(quizData(), 'quiz.json'), fakeMp3('demo-track.mp3')])
+    expect(await storedKeys()).toEqual(['quiz:test-area@1'])
   })
 
   it('Zurueckkehren in die Startansicht laedt den Speicher nicht erneut (einmal je Start)', async () => {

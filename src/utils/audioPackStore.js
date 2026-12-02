@@ -11,6 +11,7 @@
 // Es gibt keine automatische Loeschung.
 
 import { PrivateStoreError, STORE_ERROR, mapError, requestPersistentStorage } from './privateLibraryStore.js'
+import { fingerprintFile } from './fingerprint.js'
 import { reactive } from 'vue'
 
 export const AUDIO_STORE_DB_NAME = 'businessEnglishAudioPacks'
@@ -21,6 +22,7 @@ const ZIP_TYPE = 'application/zip'
 
 function isPackRecord(record) {
   return Boolean(record) && typeof record.fileName === 'string' && record.fileName !== '' && record.blob instanceof Blob && record.blob.size > 0
+    && (record.size === undefined || record.size === record.blob.size)
 }
 
 export function createAudioPackStore({ indexedDB: factoryOverride, dbName = AUDIO_STORE_DB_NAME, openTimeoutMs = OPEN_TIMEOUT_MS } = {}) {
@@ -109,11 +111,12 @@ export function createAudioPackStore({ indexedDB: factoryOverride, dbName = AUDI
     })
 
   // Schreibt das ZIP unter seinem Dateinamen (ersetzt nur den eigenen Eintrag).
-  const put = (file, now = Date.now()) => {
+  const put = (file, now = Date.now(), sha256 = null) => {
     const record = {
       fileName: file.name,
       blob: file.slice(0, file.size, ZIP_TYPE),
       size: file.size,
+      ...(typeof sha256 === 'string' ? { sha256 } : {}),
       lastModified: Number.isFinite(file.lastModified) ? file.lastModified : 0,
       savedAt: now,
     }
@@ -165,7 +168,8 @@ export function createAudioPackStorage({ store = createAudioPackStore(), request
           const file = new File([record.blob], record.fileName, { type: ZIP_TYPE, lastModified: record.lastModified })
           let active = false
           try {
-            active = Boolean(await activate(file))
+            const intact = typeof record.sha256 !== 'string' || (await fingerprintFile(file)) === record.sha256
+            active = intact && Boolean(await activate(file))
           } catch {
             active = false
           }
@@ -198,10 +202,11 @@ export function createAudioPackStorage({ store = createAudioPackStore(), request
         // Lesefehler: lieber erneut schreiben als nichts speichern
       }
       for (const file of files) {
-        const same = known.find((record) => record.fileName === file.name && record.size === file.size && record.lastModified === (file.lastModified || 0))
-        if (same) continue
         try {
-          await store.put(file)
+          const sha256 = await fingerprintFile(file)
+          const same = known.find((record) => record.fileName === file.name && record.size === file.size && record.sha256 === sha256)
+          if (same) continue
+          await store.put(file, Date.now(), sha256)
           wrote = true
         } catch (error) {
           problem = problemFor(error)

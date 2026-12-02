@@ -4,10 +4,12 @@
 // Der Lernstatus ("beherrscht" / "noch ueben") wird lokal gespeichert (speakingProgress.js). Alle Texte laufen
 // ueber Vue-Interpolation (kein innerHTML).
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
+import AudioButton from './AudioButton.vue'
 import SpeakingChart from './SpeakingChart.vue'
 import { AUDIO_CONTROLLER_KEY } from '../utils/audioController.js'
+import { getW3V4AudioAssignment } from '../utils/w3AudioAssignment.js'
 import { SPEAKING_CATEGORIES, getSpeakingExercises, shuffleChunks, speakingAudioItem, splitSentences } from '../utils/speakingLibrary.js'
-import { SPEAKING_STATUS, loadSpeakingProgress, saveSpeakingProgress, withSpeakingStatus } from '../utils/speakingProgress.js'
+import { SPEAKING_STATUS, loadSpeakingPosition, loadSpeakingProgress, saveSpeakingPosition, saveSpeakingProgress, withSpeakingStatus } from '../utils/speakingProgress.js'
 
 const props = defineProps({
   entry: { type: Object, required: true }, // aktive Sprech-Bibliothek { library, fingerprint, ... }
@@ -17,7 +19,8 @@ const emit = defineEmits(['back'])
 const library = props.entry.library
 const libraryId = library.libraryId
 
-const categoryId = ref(SPEAKING_CATEGORIES[0].id)
+const savedPosition = loadSpeakingPosition(libraryId)
+const categoryId = ref(SPEAKING_CATEGORIES.some(({ id }) => id === savedPosition?.categoryId) ? savedPosition.categoryId : SPEAKING_CATEGORIES[0].id)
 const filter = ref('all') // 'all' | 'practice' | 'mastered'
 const index = ref(0)
 const answerShown = ref(false)
@@ -54,6 +57,10 @@ const exercises = computed(() => {
   const wanted = filter.value === 'practice' ? SPEAKING_STATUS.PRACTICE : SPEAKING_STATUS.MASTERED
   return category.value.exercises.filter((exercise) => statusOf(exercise) === wanted)
 })
+if (savedPosition) {
+  const savedIndex = exercises.value.findIndex(({ id }) => id === savedPosition.exerciseId)
+  if (savedIndex >= 0) index.value = savedIndex
+}
 const current = computed(() => exercises.value[index.value] ?? null)
 const currentStatus = computed(() => (current.value ? statusOf(current.value) : null))
 const solutionId = computed(() => `speaking-solution-${current.value?.id}`)
@@ -62,23 +69,40 @@ const solutionId = computed(() => `speaking-solution-${current.value?.id}`)
 // ohne passende Datei wird kein Knopf angeboten. Der Controller ist optional (ohne ihn bleibt alles wie bisher).
 const audio = inject(AUDIO_CONTROLLER_KEY, null)
 const owner = Symbol('easy-speaking-audio')
-const audioFile = ref(null)
-const canPlay = computed(() => Boolean(audio) && audio.audioEnabled.value && Boolean(audioFile.value))
+const audioFiles = ref({ q: null, s: null })
+const v4AudioAssignment = ref({ q: null, s: null })
+const canPlayQuestion = computed(() => Boolean(audio) && audio.audioEnabled.value && Boolean(audioFiles.value.q))
+const canPlayAnswer = computed(() => Boolean(audio) && audio.audioEnabled.value && Boolean(audioFiles.value.s))
+const v4AudioStatus = computed(() => ['q', 's'].flatMap((kind) => {
+  const expected = v4AudioAssignment.value[kind]
+  if (!expected) return []
+  const label = kind === 'q' ? 'Frage' : 'Musterantwort'
+  return [`${label}: ${audioFiles.value[kind] === expected ? 'verfügbar' : 'ausstehend'}`]
+}))
 let resolveSeq = 0
 
 async function resolveAudio() {
   const seq = ++resolveSeq
-  audioFile.value = null
+  audioFiles.value = { q: null, s: null }
+  v4AudioAssignment.value = { q: null, s: null }
   const exercise = current.value
-  if (!audio || !exercise) return
-  const files = await audio.resolveFiles(speakingAudioItem(exercise, library.areaId))
+  if (!exercise) return
+  const [files, assignment] = await Promise.all([
+    audio ? audio.resolveFiles(speakingAudioItem(exercise, library.areaId)) : { q: null, s: null },
+    getW3V4AudioAssignment(exercise, library.areaId),
+  ])
   if (seq !== resolveSeq) return
-  audioFile.value = files.s
-  if (files.s) audio.prepare({ s: files.s })
+  audioFiles.value = files
+  v4AudioAssignment.value = assignment
+  audio?.prepare(files)
+}
+
+function playQuestion() {
+  if (canPlayQuestion.value) audio.playFile(audioFiles.value.q, { owner })
 }
 
 function playAnswer() {
-  if (canPlay.value) audio.playFile(audioFile.value, { owner })
+  if (canPlayAnswer.value) audio.playFile(audioFiles.value.s, { owner })
 }
 
 watch([() => current.value?.id, () => audio?.packRevision.value, () => audio?.brokenRevision.value], resolveAudio, { immediate: true })
@@ -89,6 +113,7 @@ watch(() => current.value?.id, () => {
   audio?.stop(owner)
   answerShown.value = false
   picked.value = []
+  if (current.value) saveSpeakingPosition(libraryId, { categoryId: categoryId.value, exerciseId: current.value.id })
 })
 
 function jumpLabel(exercise, position) {
@@ -140,6 +165,7 @@ function roleLabel(key) {
       <p class="eyebrow">Business English W3</p>
       <h2>{{ library.title ?? 'W3 – Easy Speaking & Discussion' }}</h2>
       <p>{{ totals.all }} Übungen · {{ totals.mastered }} beherrscht · {{ totals.practice }} noch üben</p>
+      <p class="speaking-v4-state">W3 V4 · 410 Audiozuordnungen (160 Fragen, 250 Musterantworten). Fehlende Dateien zeigt die App als ausstehend.</p>
     </div>
 
     <nav class="speaking-tabs" aria-label="Trainingsbereiche">
@@ -186,7 +212,11 @@ function roleLabel(key) {
         </label>
       </div>
 
-      <p class="speaking-prompt" lang="en">{{ current.prompt }}</p>
+      <div class="prompt-row">
+        <p class="speaking-prompt" lang="en">{{ current.prompt }}</p>
+        <AudioButton v-if="canPlayQuestion" label="Frage anhören" @play="playQuestion" />
+      </div>
+      <p v-if="v4AudioStatus.length" class="speaking-audio-status" aria-live="polite">V4-Audio für diese Übung: {{ v4AudioStatus.join(' · ') }}</p>
 
       <ul v-if="current.roles" class="speaking-roles" aria-label="Rollen">
         <li v-for="(role, key) in current.roles" :key="key"><strong>{{ key }}</strong> {{ role }}</li>
@@ -227,7 +257,7 @@ function roleLabel(key) {
           {{ answerShown ? 'Musterantwort ausblenden' : 'Musterantwort anzeigen' }}
         </button>
         <div v-if="answerShown" :id="solutionId" class="practice-solution-body speaking-solution" role="region" aria-label="Musterantwort">
-          <button v-if="canPlay" type="button" class="secondary-button speaking-play" @click="playAnswer">🔊 Musterantwort anhören</button>
+          <button v-if="canPlayAnswer" type="button" class="secondary-button speaking-play" @click="playAnswer">🔊 Musterantwort anhören</button>
           <template v-if="current.turns">
             <h4>Musterdialog</h4>
             <ol class="speaking-dialog">

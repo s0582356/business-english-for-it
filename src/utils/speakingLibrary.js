@@ -170,7 +170,7 @@ export function speakingSpokenText(exercise) {
 // denselben Dateinamen, den App UND Generator berechnen (<areaId>__<id>__s__<hash8>.mp3). Aendert sich der Text,
 // findet die App kein altes Audio mehr, statt falsch zu sprechen.
 export function speakingAudioItem(exercise, areaId) {
-  return { areaId, id: exercise.id, itemId: exercise.id, type: 'choice', correctAnswer: speakingSpokenText(exercise) }
+  return { areaId, id: exercise.id, itemId: exercise.id, type: 'choice', prompt: exercise.prompt, correctAnswer: speakingSpokenText(exercise) }
 }
 
 // Englische Musterantwort in einzelne Saetze (fuer die Argumente der Diskussionsfragen).

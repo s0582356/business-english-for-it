@@ -9,15 +9,22 @@ import LearningNavigator from './components/LearningNavigator.vue'
 import CoachUnitList from './components/CoachUnitList.vue'
 import CoachRunner from './components/CoachRunner.vue'
 import ChartFigure from './components/ChartFigure.vue'
+import ListeningPractice from './components/ListeningPractice.vue'
+import WritingPractice from './components/WritingPractice.vue'
 import EasySpeaking from './components/EasySpeaking.vue'
 import { AUDIO_CONTROLLER_KEY, createAudioController } from './utils/audioController.js'
 import { PLAYBACK_RATE_MAX, PLAYBACK_RATE_MIN, PLAYBACK_RATE_STEP, formatPlaybackRate } from './utils/audioSettings.js'
 import { recordItemResult, saveLastPosition, getAreaItemStatuses, getLastPosition, resolveNextOpenTarget } from './utils/progressStorage.js'
 import { coachConflictMessage } from './utils/coachConflictMessage.js'
+import { findUnmatchedBindings, getFigureForItem } from './utils/figureLibrary.js'
+import { findPracticeUnit, writingKey } from './utils/practiceLibrary.js'
+import { releaseTracks } from './utils/practiceAudio.js'
+import { loadPracticeDrafts, saveListeningDraft, saveWritingDraft } from './utils/practiceDraftStorage.js'
 import { createPrivateLibraryController } from './utils/privateLibraryController.js'
 import { loadAudioPacks } from './utils/audioPack.js'
 import { createAudioPackStorage } from './utils/audioPackStore.js'
-import { findUnmatchedBindings, getFigureForItem } from './utils/figureLibrary.js'
+import { BUNDLED_W3_V4_ENTRY } from './utils/w3BundledContent.js'
+import { AUDIO_ATTRIBUTION } from './utils/audioAttribution.js'
 
 const THEME_STORAGE_KEY = 'businessEnglishTheme'
 
@@ -52,6 +59,12 @@ provide(AUDIO_CONTROLLER_KEY, audio)
 const audioLoaded = ref([])
 const audioErrors = ref([])
 const audioErrorNote = ref('')
+// Pilot-Packs (nur ein Teil des Profils) werden nie als vollstaendig geprueftes Profil dargestellt.
+const audioPackStatusText = (entry) => {
+  if (!entry.verified) return ''
+  if (entry.pilot) return ` – PILOT: ${entry.files} von ${entry.expectedTotal} Aufnahmen geprüft (Profil ${entry.profile}, unvollständig, nur lokale Hörprobe)`
+  return ` – vollständig geprüft, Profil ${entry.profile}`
+}
 
 // Audio-Packs werden ergaenzt (z. B. W2-Audio + Lerncoach-Audio), nicht ersetzt. Ein erneut gewaehltes
 // ZIP mit demselben Dateinamen ersetzt sein altes Gegenstueck; kollidieren Audio-Dateinamen mit einem
@@ -105,9 +118,10 @@ onBeforeUnmount(() => {
   document.removeEventListener('click', unlockAudio, true)
   document.removeEventListener('touchend', unlockAudio, true)
   audio.dispose()
+  releaseTracks(practiceTracks.value)
 })
 
-const view = ref('home') // 'home' | 'lessons' | 'scenarios' | 'run' | 'result' | 'coach' | 'coach-run' | 'speaking'
+const view = ref('home') // 'home' | 'lessons' | 'scenarios' | 'run' | 'result' | 'coach' | 'coach-run' | 'practice' | 'speaking'
 
 // Lerncoach: eigene Bibliothek (nur im Speicher), eigener Fortschritt (coachStorage.js).
 const coachRegistry = ref({ entry: null, conflict: null })
@@ -144,16 +158,73 @@ const unmatchedFigureItems = computed(() => {
   return findUnmatchedBindings(entry, libraryRegistry.value.libraryByAreaId[entry.library.areaId])
 })
 
-// W3 Easy Speaking & Discussion: optionale private Datei (lokal gespeichert ueber den gemeinsamen Controller).
-// Der Lernstatus liegt separat im localStorage (speakingProgress.js); Aufnahmen (eigener Audio-Pack) koennen spaeter ueber die Prop "tracks" ergaenzt werden.
-const speakingRegistry = ref({ entry: null, conflict: null })
+// Uebungseinheiten (Hoerverstehen, Schreiben): optionale private Datei plus einzelne MP3-Aufnahmen.
+// Freitextentwuerfe liegen lokal und revisionsgebunden im Browser; sie beruehren den Lernfortschritt nicht.
+const practiceRegistry = ref({ entry: null, conflict: null })
+const practiceReport = ref(null)
+const practiceTracks = ref({}) // { [dateiname]: { fileName, size, url } }
+const practiceAudioReport = ref(null)
+// Antworten werden unter der Inhaltsidentitaet der Einheit abgelegt (unitId@revision), nicht unter der ID allein:
+// Eine inhaltlich andere Bibliothek mit gleichen IDs sieht nie die Antworten einer anderen Uebung.
+const storedPracticeDrafts = loadPracticeDrafts()
+const practiceAnswers = ref(storedPracticeDrafts.answers) // { 'unitId@revision:questionId': text }
+const writingStates = ref(Object.fromEntries(Object.entries(storedPracticeDrafts.writing).map(([key, text]) => [key, { text }]))) // { 'unitId@revision': { text, checks } }
+const practiceUnitId = ref(null)
+
+function onPracticeLoaded(result) {
+  practiceRegistry.value = { entry: result.entry, conflict: result.conflict }
+  practiceReport.value = result.report
+  // Gibt es die geoeffnete Einheit nach einem akzeptierten Wechsel nicht mehr, zurueck zur Startansicht.
+  if (view.value === 'practice' && (result.conflict || !findPracticeUnit(result.entry, practiceUnitId.value))) view.value = 'home'
+}
+
+function onPracticeAudioLoaded(result) {
+  practiceTracks.value = result.tracks
+  practiceAudioReport.value = result.report
+}
+
+const currentPracticeUnit = computed(() => (practiceRegistry.value.conflict ? null : findPracticeUnit(practiceRegistry.value.entry, practiceUnitId.value)))
+const practiceTrack = computed(() => (currentPracticeUnit.value?.kind === 'listening' ? practiceTracks.value[currentPracticeUnit.value.audioFile] ?? null : null))
+
+function openPractice(unitId) {
+  if (practiceRegistry.value.conflict || !findPracticeUnit(practiceRegistry.value.entry, unitId)) return
+  practiceUnitId.value = unitId
+  view.value = 'practice'
+}
+
+function updatePracticeAnswer({ key, value }) {
+  practiceAnswers.value = { ...practiceAnswers.value, [key]: value }
+  saveListeningDraft(key, value)
+}
+
+function updateWriting(unit, patch) {
+  const key = writingKey(unit)
+  const current = writingStates.value[key] ?? {}
+  writingStates.value = {
+    ...writingStates.value,
+    [key]: { ...current, ...(patch.text === undefined ? {} : { text: patch.text }), checks: { ...(current.checks ?? {}), ...(patch.checks ?? {}) } },
+  }
+  if (patch.text !== undefined) saveWritingDraft(key, patch.text)
+}
+
+function backFromPractice() {
+  view.value = 'scenarios'
+}
+
+// W3 Easy Speaking & Discussion V4 ist in dieser isolierten App fest integriert. Der gemeinsame
+// private Controller kann weiterhin eine echte spaetere Version einspielen; dieselben V4-Bytes
+// werden als Duplikat erkannt und ersetzen den freigegebenen Standard nicht.
+// Der Lernstatus liegt separat im localStorage (speakingProgress.js); Aufnahmen kommen aus dem gemeinsamen,
+// hashbasiert aufgeloesten Audio-Pack ueber den bereitgestellten Audio-Controller.
+const speakingRegistry = ref({ entry: BUNDLED_W3_V4_ENTRY, conflict: null })
 const speakingReport = ref(null)
 
 function onSpeakingLoaded(result) {
-  speakingRegistry.value = { entry: result.entry, conflict: result.conflict }
+  const entry = result.entry ?? (result.conflict ? null : BUNDLED_W3_V4_ENTRY)
+  speakingRegistry.value = { entry, conflict: result.conflict }
   speakingReport.value = result.report
   // Verschwindet die Bibliothek (Konflikt, Entfernen) waehrend sie offen ist, zurueck zur Startansicht.
-  if (view.value === 'speaking' && (result.conflict || !result.entry)) view.value = 'home'
+  if (view.value === 'speaking' && (result.conflict || !entry)) view.value = 'home'
 }
 
 function openSpeaking() {
@@ -262,9 +333,12 @@ function onLibrariesLoaded(result) {
   view.value = 'home'
 }
 
+// Lokal gespeicherte private JSON-Bibliotheken (IndexedDB, nur auf diesem Geraet): beim Start wiederherstellen und
+// ueber denselben Importpfad wie eine frisch gewaehlte Datei aktivieren. Der Controller gehoert der App (nicht dem
+// Importer), weil der Importer nur in der Startansicht eingehaengt ist und nicht bei jeder Rueckkehr neu laden darf.
 const privateLibraries = createPrivateLibraryController({
-  getRegistries: () => ({ quiz: libraryRegistry.value, coach: coachRegistry.value, figures: figureRegistry.value, speaking: speakingRegistry.value }),
-  apply: { quiz: onLibrariesLoaded, coach: onCoachLoaded, figures: onFiguresLoaded, speaking: onSpeakingLoaded },
+  getRegistries: () => ({ quiz: libraryRegistry.value, coach: coachRegistry.value, figures: figureRegistry.value, practice: practiceRegistry.value, speaking: speakingRegistry.value }),
+  apply: { quiz: onLibrariesLoaded, coach: onCoachLoaded, figures: onFiguresLoaded, practice: onPracticeLoaded, speaking: onSpeakingLoaded },
 })
 onMounted(() => {
   privateLibraries.restore()
@@ -481,10 +555,14 @@ function backToHome() {
         :current-registry="libraryRegistry"
         :current-coach="coachRegistry"
         :current-figures="figureRegistry"
+        :current-practice="practiceRegistry"
         :current-speaking="speakingRegistry"
+        :current-tracks="practiceTracks"
         @coach-loaded="onCoachLoaded"
         @figures-loaded="onFiguresLoaded"
+        @practice-loaded="onPracticeLoaded"
         @speaking-loaded="onSpeakingLoaded"
+        @practice-audio-loaded="onPracticeAudioLoaded"
         @libraries-loaded="onLibrariesLoaded"
         @audio-pack-loaded="onAudioPackImported"
       />
@@ -501,7 +579,9 @@ function backToHome() {
         <p v-if="audioStorage.state.problem" class="feedback-wrong" role="alert">{{ audioStorage.state.problem }}</p>
       </section>
       <section v-if="audioLoaded.length || audioErrors.length" class="import-report" aria-label="Audio-Pack-Bericht">
-        <p v-for="entry in audioLoaded" :key="'audio-' + entry.fileName" class="explanation">Audio-Pack geladen: {{ entry.fileName }} ({{ entry.fileCount }} Audio-Dateien)</p>
+        <p v-for="entry in audioLoaded" :key="'audio-' + entry.fileName" class="explanation" :data-audio-pilot="entry.pilot ? 'true' : undefined" :data-audio-verified="entry.verified ? 'true' : undefined">
+          Audio-Pack geladen: {{ entry.fileName }} ({{ entry.fileCount }} Audio-Dateien){{ audioPackStatusText(entry) }}
+        </p>
         <p v-for="entry in audioErrors" :key="'audio-error-' + entry.fileName" class="feedback-wrong">Audio-Pack {{ entry.fileName }}: {{ entry.reason }} {{ audioErrorNote }}</p>
       </section>
       <section v-if="importReport" class="import-report" aria-label="Importbericht">
@@ -528,6 +608,16 @@ function backToHome() {
         <p v-for="entry in figureReport?.conflicts ?? []" :key="'figure-conflict-' + entry.fileName" class="feedback-wrong">Konflikt bei den Figuren: „{{ entry.fileName }}" widerspricht einer anderen Figuren-Datei. Es werden keine Figuren angezeigt; die Aufgaben selbst bleiben unverändert nutzbar.</p>
         <p v-for="entry in figureReport?.errors ?? []" :key="'figure-error-' + entry.fileName" class="feedback-wrong">Fehler in {{ entry.fileName }}: {{ entry.reason }} Die Aufgaben bleiben unverändert nutzbar.</p>
         <p v-if="unmatchedFigureItems.length" class="feedback-wrong">Hinweis: {{ unmatchedFigureItems.length }} Figur-Bindung(en) passen zu keiner geladenen Aufgabe ({{ unmatchedFigureItems.join(', ') }}).</p>
+      </section>
+      <section v-if="practiceReport || practiceAudioReport || practiceRegistry.conflict" class="import-report" aria-label="Übungs-Bericht">
+        <p v-for="entry in practiceReport?.loaded ?? []" :key="'practice-loaded-' + entry.fileName" class="explanation">Übungen geladen: {{ entry.fileName }}</p>
+        <p v-for="entry in practiceReport?.upgrades ?? []" :key="'practice-upgrade-' + entry.fileName" class="explanation">Übungen aktualisiert auf Version {{ entry.libraryVersion }}</p>
+        <p v-for="entry in practiceReport?.duplicates ?? []" :key="'practice-dup-' + entry.fileName" class="explanation">Übungs-Duplikat übersprungen: {{ entry.fileName }}</p>
+        <p v-for="entry in practiceReport?.ignored ?? []" :key="'practice-ignored-' + entry.fileName" class="explanation">Übungen ignoriert (ältere Version als die geladene oder eine andere gewählte Datei): {{ entry.fileName }}</p>
+        <p v-for="entry in practiceReport?.conflicts ?? []" :key="'practice-conflict-' + entry.fileName" class="feedback-wrong">Konflikt bei den Übungen: „{{ entry.fileName }}" widerspricht einer anderen Übungs-Datei. Es werden keine Übungen angeboten; die Aufgaben selbst bleiben unverändert nutzbar.</p>
+        <p v-for="entry in practiceReport?.errors ?? []" :key="'practice-error-' + entry.fileName" class="feedback-wrong">Fehler in {{ entry.fileName }}: {{ entry.reason }} Die Aufgaben bleiben unverändert nutzbar.</p>
+        <p v-for="entry in practiceAudioReport?.loaded ?? []" :key="'track-loaded-' + entry.fileName" class="explanation">Aufnahme geladen: {{ entry.fileName }}</p>
+        <p v-for="entry in practiceAudioReport?.errors ?? []" :key="'track-error-' + entry.fileName" class="feedback-wrong">Fehler in {{ entry.fileName }}: {{ entry.reason }}</p>
       </section>
       <section v-if="speakingReport || speakingRegistry.conflict" class="import-report" aria-label="Sprechübungs-Bericht">
         <p v-for="entry in speakingReport?.loaded ?? []" :key="'speaking-loaded-' + entry.fileName" class="explanation">Easy Speaking geladen: {{ entry.fileName }}</p>
@@ -561,8 +651,11 @@ function backToHome() {
       :item-statuses="itemStatuses"
       :selected-area-id="selectedAreaId"
       :selected-lesson-id="view === 'scenarios' ? selectedLessonId : null"
+      :practice-entry="practiceRegistry.conflict ? null : practiceRegistry.entry"
+      :practice-tracks="practiceTracks"
       @open-lesson="openLesson"
       @start-scenario="startScenario"
+      @open-practice="openPractice"
       @back-to-areas="backToAreas"
       @back-to-lessons="backToLessons"
     />
@@ -572,6 +665,26 @@ function backToHome() {
       :key="`${speakingRegistry.entry.library.libraryId}@${speakingRegistry.entry.library.libraryVersion}`"
       :entry="speakingRegistry.entry"
       @back="view = 'home'"
+    />
+
+    <ListeningPractice
+      v-else-if="view === 'practice' && currentPracticeUnit?.kind === 'listening'"
+      :key="`${currentPracticeUnit.unitId}@${currentPracticeUnit.revision}`"
+      :unit="currentPracticeUnit"
+      :library-id="practiceRegistry.entry?.library.libraryId ?? ''"
+      :track="practiceTrack"
+      :answers="practiceAnswers"
+      @answer="updatePracticeAnswer"
+      @back="backFromPractice"
+    />
+
+    <WritingPractice
+      v-else-if="view === 'practice' && currentPracticeUnit?.kind === 'writing'"
+      :key="`${currentPracticeUnit.unitId}@${currentPracticeUnit.revision}`"
+      :unit="currentPracticeUnit"
+      :state="writingStates[writingKey(currentPracticeUnit)] ?? {}"
+      @update="(patch) => updateWriting(currentPracticeUnit, patch)"
+      @back="backFromPractice"
     />
 
     <section v-else-if="view === 'run' && currentItem" class="quiz-layout">
@@ -658,7 +771,11 @@ function backToHome() {
     </section>
 
     <footer class="app-footer">
-      <span>Business English · V1</span>
+      <details class="audio-attribution">
+        <summary>{{ AUDIO_ATTRIBUTION.summary }}</summary>
+        <p v-for="paragraph in AUDIO_ATTRIBUTION.paragraphs" :key="paragraph">{{ paragraph }}</p>
+      </details>
+      <span>Business English · V2</span>
     </footer>
   </main>
 </template>

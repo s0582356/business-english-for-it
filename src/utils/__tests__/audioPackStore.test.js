@@ -89,6 +89,25 @@ describe('Audio-Pack-Speicher', () => {
     expect((await createAudioPackStore().list()).map((record) => record.fileName).sort()).toEqual(['broken.zip', 'good.zip'])
   })
 
+  it('aktiviert ein nach dem Speichern veraendertes ZIP wegen abweichender SHA-256 nicht', async () => {
+    const store = createAudioPackStore()
+    const storage = createAudioPackStorage({ store })
+    await storage.save([await makeZip({ 'a.mp3': new Uint8Array([1]) }, 'protected.zip')])
+    const [trusted] = await store.list()
+    expect(trusted.sha256).toMatch(/^[0-9a-f]{64}$/)
+
+    const changed = await makeZip({ 'a.mp3': new Uint8Array([2]) }, 'protected.zip')
+    await store.put(changed, Date.now(), trusted.sha256)
+    const controller = newController()
+    const restored = createAudioPackStorage({ store })
+    await restored.restore(activateInto(controller))
+
+    expect(restored.state.restored).toEqual([])
+    expect(restored.state.problem).toContain('protected.zip')
+    expect(controller.audio.hasPack.value).toBe(false)
+    expect((await store.list()).map(({ fileName }) => fileName)).toEqual(['protected.zip'])
+  })
+
   it('Speicher voll: verstaendliche Meldung, andere Packs und JSON-Datenbank bleiben unberuehrt', async () => {
     const json = createPrivateLibraryStore()
     const storage = createAudioPackStorage({

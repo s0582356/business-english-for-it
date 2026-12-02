@@ -72,6 +72,7 @@ export function createPrivateLibraryController({ persistence = createLibraryPers
     quiz: (result) => !disposed && apply.quiz({ ...result, report: null }),
     coach: (result) => !disposed && apply.coach({ ...result, report: null }),
     figures: (result) => !disposed && apply.figures({ ...result, report: null }),
+    practice: (result) => !disposed && apply.practice({ ...result, report: null }),
     speaking: (result) => !disposed && apply.speaking({ ...result, report: null }),
   }
 

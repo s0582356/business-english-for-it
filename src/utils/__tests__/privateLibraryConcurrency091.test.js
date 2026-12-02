@@ -9,6 +9,7 @@ import { STORED_MARKER_KEY } from '../privateLibraryPersistence.js'
 import { SYNC_CHANNEL_NAME, SYNC_MESSAGE_TYPE, createSyncChannel } from '../privateLibrarySync.js'
 import { coachLibraryData } from './coachTestHelpers.js'
 import { figureData } from './figureTestHelpers.js'
+import { practiceData } from './practiceTestHelpers.js'
 import { fileOf, freshEnvironment, quizData } from './privateStorageTestHelpers.js'
 import { createFakeBroadcast, makeTab, storedSnapshot } from './privateTabHelpers.js'
 
@@ -262,8 +263,8 @@ describe('A. Sicheres Entfernen: Identitaet', () => {
 describe('B. Alle vier JSON-Arten nach simuliertem Neustart', () => {
   it('Quiz, Lerncoach, Diagramm-Figuren und W3-Uebungen werden validiert und aktiviert', async () => {
     const a = tab()
-    await a.importFiles([fileOf(quizData(), 'quiz.json'), fileOf(coachLibraryData(), 'coach.json'), fileOf(figureData(), 'figuren.json')])
-    expect((await storedSnapshot()).keys).toEqual(['coach@1', 'figures@1', 'quiz:test-area@1'])
+    await a.importFiles([fileOf(quizData(), 'quiz.json'), fileOf(coachLibraryData(), 'coach.json'), fileOf(figureData(), 'figuren.json'), fileOf(practiceData(), 'uebungen.json')])
+    expect((await storedSnapshot()).keys).toEqual(['coach@1', 'figures@1', 'practice@1', 'quiz:test-area@1'])
     a.close()
 
     const b = tab() // Neustart
@@ -272,10 +273,11 @@ describe('B. Alle vier JSON-Arten nach simuliertem Neustart', () => {
     expect(Object.keys(b.registries.quiz.libraryByAreaId)).toEqual(['test-area'])
     expect(b.registries.coach.entry.library.units.length).toBeGreaterThan(0)
     expect(b.registries.figures.entry.library.figures).toHaveLength(2)
-    for (const entry of [b.registries.quiz.libraryByAreaId['test-area'], b.registries.coach.entry, b.registries.figures.entry]) {
+    expect(b.registries.practice.entry.library.units).toHaveLength(2)
+    for (const entry of [b.registries.quiz.libraryByAreaId['test-area'], b.registries.coach.entry, b.registries.figures.entry, b.registries.practice.entry]) {
       expect(entry.fingerprint).toMatch(/^[0-9a-f]{64}$/) // frisch aus den gespeicherten Bytes berechnet
     }
-    expect(b.controller.state.records.map((record) => record.kind).sort()).toEqual(['coach', 'figures', 'quiz'])
+    expect(b.controller.state.records.map((record) => record.kind).sort()).toEqual(['coach', 'figures', 'practice', 'quiz'])
     expect(b.controller.state.records.every((record) => b.controller.isActive(record))).toBe(true)
     expect(b.controller.state.invalid).toEqual([])
   })
@@ -283,10 +285,11 @@ describe('B. Alle vier JSON-Arten nach simuliertem Neustart', () => {
   it('Figuren und Uebungen lassen sich einzeln aktualisieren, ein veralteter Tab ueberschreibt sie nicht', async () => {
     const a = tab()
     const b = tab()
-    await a.importFiles([fileOf(figureData(), 'f.json')])
-    await b.importFiles([fileOf(figureData(), 'f.json')])
-    await a.importFiles([fileOf({ ...figureData(), libraryVersion: 2 }, 'f2.json'.replace('f2', 'f'))])
-    expect((await storedSnapshot()).keys).toEqual(['figures@2'])
+    await a.importFiles([fileOf(figureData(), 'f.json'), fileOf(practiceData(), 'p.json')])
+    await b.importFiles([fileOf(figureData(), 'f.json'), fileOf(practiceData(), 'p.json')])
+    await a.importFiles([fileOf({ ...figureData(), libraryVersion: 2 }, 'f2.json'.replace('f2', 'f')), fileOf({ ...practiceData(), libraryVersion: 3 }, 'p3.json')])
+    await b.importFiles([fileOf({ ...practiceData(), libraryVersion: 2 }, 'p2.json')])
+    expect((await storedSnapshot()).keys).toEqual(['figures@2', 'practice@3'])
   })
 })
 

@@ -10,6 +10,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { getAudioFileNames } from './audioKeys.js'
 import { combineAudioPacks } from './audioPack.js'
 import { createAudioPlayer } from './audioPlayer.js'
+import { defaultAudioPolicy } from './audioPolicy.js'
 import { loadAudioSettings, parsePlaybackRate, saveAudioSettings } from './audioSettings.js'
 
 export const AUDIO_CONTROLLER_KEY = 'audioController'
@@ -19,7 +20,7 @@ const MAX_CACHED_URLS = 6
 
 const NO_FILES = Object.freeze({ q: null, s: null })
 
-export function createAudioController({ createAudio } = {}) {
+export function createAudioController({ createAudio, policy = defaultAudioPolicy } = {}) {
   const initialSettings = loadAudioSettings()
   const audioEnabled = ref(initialSettings.audioEnabled)
   const autoPlay = ref(initialSettings.autoPlay)
@@ -39,7 +40,12 @@ export function createAudioController({ createAudio } = {}) {
   const retiredUrls = new Set()
   const pendingLoads = new Map()
   let disposed = false
-  const fileNamesByItem = new WeakMap()
+  const fileNamesByItem = new WeakMap() // item -> Map(profil -> Promise<{q,s}>)
+  const partsOf = (candidate) => candidate.parts ?? [candidate]
+  // Namen des zweiten W3-Profils gelten nur, solange ein dafuer verifiziertes Paket geladen ist.
+  // Das umfasst heute den Pilot und spaeter das vollstaendige 410er-Paket; ein bloss passender
+  // Dateiname in einem anderen ZIP aktiviert das Profil weiterhin nicht.
+  const stagedPackLoaded = (profile) => (pack.value ? partsOf(pack.value).some((part) => part.w3?.profile === profile && part.w3?.verified === true) : false)
   let currentOwner = null
   let playSeq = 0
 
@@ -123,14 +129,27 @@ export function createAudioController({ createAudio } = {}) {
   async function resolveFiles(item) {
     const currentPack = pack.value
     if (!currentPack || !item) return NO_FILES
-    let names = fileNamesByItem.get(item)
-    if (!names) {
-      names = getAudioFileNames(item.areaId, item).catch(() => NO_FILES)
-      fileNamesByItem.set(item, names)
+    if (!policy.isAreaAudioAllowed(item.areaId)) return NO_FILES
+    let byProfile = fileNamesByItem.get(item)
+    if (!byProfile) {
+      byProfile = new Map()
+      fileNamesByItem.set(item, byProfile)
     }
-    const { q, s } = await names
+    const namesFor = (profile) => {
+      if (!byProfile.has(profile)) byProfile.set(profile, getAudioFileNames(item.areaId, item, profile).catch(() => NO_FILES))
+      return byProfile.get(profile)
+    }
+    const profiles = [policy.profileForArea(item.areaId)]
+    const pilotProfile = policy.pilotProfileForArea?.(item.areaId) ?? null
+    if (pilotProfile && stagedPackLoaded(pilotProfile)) profiles.unshift(pilotProfile) // verifiziertes V4-Audio hat Vorrang, sonst bleibt das Hauptprofil
     const usable = (name) => (name && currentPack.has(name) && !broken.has(name) ? name : null)
-    return { q: usable(q), s: usable(s) }
+    const result = { q: null, s: null }
+    for (const profile of profiles) {
+      const { q, s } = await namesFor(profile)
+      result.q ??= usable(q)
+      result.s ??= usable(s)
+    }
+    return result
   }
 
   // Bereitet Object-URLs vor (nicht abspielen!). Die Loesung darf technisch

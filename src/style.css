@@ -682,6 +682,23 @@ h1 {
   font-size: 0.86rem;
 }
 
+.audio-attribution {
+  flex-basis: 100%;
+  max-width: 46rem;
+  margin: 0 auto;
+  text-align: left;
+  line-height: 1.5;
+}
+
+.audio-attribution summary {
+  cursor: pointer;
+  text-align: center;
+}
+
+.audio-attribution p {
+  margin: 8px 0 0;
+}
+
 /* ---- Mobile ---- */
 
 @media (max-width: 720px) {
@@ -1037,13 +1054,43 @@ button.navigator-list-card:hover { border-color: var(--color-accent); }
 .chart-speaking-button:disabled { color: var(--color-text-secondary); background: var(--color-surface-alt); cursor: not-allowed; opacity: 0.85; }
 .chart-speaking-button:disabled:hover { background: var(--color-surface-alt); }
 
-/* ---------- Allgemeine Bausteine (Musterantwort, Keywords, Navigation), vom Speaking-Training mitgenutzt ---------- */
+/* ---------- Uebungen: Hoerverstehen und Schreiben ---------- */
+.practice-view { display: grid; gap: 14px; min-width: 0; }
+.practice-heading { margin-top: 8px; }
+.practice-heading h3 { margin: 0; }
+.practice-instruction { margin: 4px 0 0; overflow-wrap: anywhere; }
+.practice-badge { margin: 8px 0 0; padding: 8px 12px; border-left: 4px solid var(--color-warning); border-radius: 6px; color: var(--color-text); background: var(--color-warning-bg); font-size: 0.92rem; overflow-wrap: anywhere; }
+.practice-badge-verified { border-left-color: var(--color-success); background: var(--color-success-bg); }
 .practice-audio { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
 .practice-audio-player { width: 100%; min-height: 44px; }
+.practice-audio-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.practice-missing { margin: 0; color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .practice-progress { margin: 0; font-weight: 700; }
+.practice-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.practice-chip { min-width: 44px; min-height: 44px; border: 1px solid var(--color-border-muted); border-radius: 8px; color: var(--color-text); background: var(--color-surface); font-weight: 700; cursor: pointer; }
+.practice-chip-done { color: var(--color-text-on-accent); background: var(--color-success); border-color: var(--color-success); }
+.practice-chip-current { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.practice-chip:focus-visible, .practice-textarea:focus-visible, .practice-terms summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.practice-question { display: grid; gap: 10px; padding: 16px; }
+.practice-question-text { margin: 0; font-size: 1.15rem; line-height: 1.4; overflow-wrap: anywhere; }
 .practice-label { font-weight: 700; }
+.practice-textarea { width: 100%; min-height: 110px; padding: 10px 12px; border: 1px solid var(--color-border-muted); border-radius: 8px; color: var(--color-text); background: var(--color-surface); font: inherit; line-height: 1.5; resize: vertical; }
+.practice-textarea-large { min-height: 200px; }
 .practice-nav { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.practice-key { display: grid; gap: 8px; padding-top: 6px; border-top: 1px solid var(--color-border); }
+.practice-reference { padding: 10px 12px; border-left: 4px solid var(--color-success); border-radius: 6px; background: var(--color-success-bg); overflow-wrap: anywhere; }
 .practice-small { margin: 0; color: var(--color-text-secondary); font-size: 0.88rem; overflow-wrap: anywhere; }
+.practice-terms { padding: 8px 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
+.practice-terms summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-weight: 700; }
+.practice-terms ul { margin: 6px 0 0; padding-left: 1.25rem; line-height: 1.6; }
+.practice-words { margin: 0; font-weight: 600; }
+.practice-checklist { display: grid; gap: 4px; margin: 0; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 8px; }
+.practice-checklist legend { padding: 0 6px; font-weight: 700; }
+.practice-check { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
+.practice-check input { width: 20px; height: 20px; flex: none; }
+@media (max-width: 480px) { .practice-nav .primary-button, .practice-nav .secondary-button { flex: 1 1 100%; } }
+
+/* ---------- Lern-Musterantworten (freiwillig aufklappbar) ---------- */
 .practice-solution { display: grid; gap: 8px; padding-top: 6px; border-top: 1px solid var(--color-border); }
 .practice-solution-toggle { justify-self: start; }
 .practice-solution-body { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface-alt); min-width: 0; }
@@ -1054,6 +1101,8 @@ button.navigator-list-card:hover { border-color: var(--color-accent); }
 .practice-vocab > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 4px 12px; padding: 3px 0; border-bottom: 1px dashed var(--color-border); }
 .practice-vocab dt { font-weight: 700; overflow-wrap: anywhere; }
 .practice-vocab dd { margin: 0; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.practice-listen-point { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.practice-uncertainties { margin: 0; padding-left: 1.2rem; color: var(--color-text-secondary); font-size: 0.9rem; line-height: 1.45; }
 @media (max-width: 480px) { .practice-vocab > div { grid-template-columns: 1fr; } }
 
 /* ---------- W3 Easy Speaking & Discussion ---------- */
@@ -1075,6 +1124,8 @@ button.navigator-list-card:hover { border-color: var(--color-accent); }
 .speaking-jump { flex: 1 1 260px; }
 .speaking-jump select { flex: 1 1 200px; min-width: 0; min-height: 40px; max-width: 100%; padding: 6px 8px; border: 1px solid var(--color-border-muted); border-radius: 8px; color: var(--color-text); background: var(--color-surface); font: inherit; }
 .speaking-prompt { margin: 0; font-size: 1.25rem; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; }
+.speaking-v4-state, .speaking-audio-status { margin: 0; color: var(--color-text-secondary); font-size: 0.9rem; }
+.speaking-audio-status { padding: 8px 10px; border-left: 3px solid var(--color-warning); border-radius: 6px; background: var(--color-surface-alt); }
 .speaking-subhead { margin: 0 0 4px; font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-text-secondary); }
 .speaking-roles { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; }
 .speaking-roles li { padding: 6px 12px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface-alt); }

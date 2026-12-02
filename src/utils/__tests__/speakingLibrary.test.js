@@ -79,8 +79,14 @@ describe('buildSpeakingChart', () => {
     expect(result.series.map((series) => [series.name, series.values])).toEqual([['Mobile', [35, 70]], ['Desktop', [65, 30]]])
   })
 
-  it('Bereich "60-90%" zaehlt als hoechster Wert, konstante Werte ergeben eine waagerechte Linie', () => {
-    expect(chart('line chart', 'Mon-Fri: 60-90%, Sat-Sun: 15%').series[0].values).toEqual([90, 15])
+  it('stellt den Bereich "60-90%" mit beiden Grenzen dar und erfindet fuer Einzelwerte keine Spanne', () => {
+    expect(chart('line chart', 'Mon-Fri: 60-90%, Sat-Sun: 15%').series).toEqual([
+      { name: 'Minimum', values: [60, 15] },
+      { name: 'Maximum', values: [90, 15] },
+    ])
+  })
+
+  it('konstante Werte ergeben eine waagerechte Linie', () => {
     expect(chart('line chart', 'Constant 4.5% across period').series[0].values).toEqual([4.5, 4.5])
   })
 

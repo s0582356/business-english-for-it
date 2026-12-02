@@ -70,8 +70,26 @@ export function buildSpeakingChart(chartData) {
     const value = points[0].numbers[0]
     return { ...figure, kind, chartType: kind, categories: splitTimeframe(chartData.timeframe), series: [{ name, values: [value, value] }] }
   }
+  // Zahlenbereiche wie "60-90%" muessen mit beiden Grenzen sichtbar bleiben. Ein Einzelwert
+  // in derselben Darstellung hat identische Unter- und Obergrenzen; dabei wird kein Datenwert erfunden.
+  const hasNumericRange = points.some((point) => point.numbers.length === 2 && /\d\s*[-–—]\s*\d/.test(point.text))
+  if (hasNumericRange) {
+    const boundedPoints = points.map((point) => point.numbers.length === 1
+      ? [point.numbers[0], point.numbers[0]]
+      : [Math.min(...point.numbers), Math.max(...point.numbers)])
+    return {
+      ...figure,
+      kind,
+      chartType: kind,
+      categories: points.map((point, index) => point.label ?? String(index + 1)),
+      series: [
+        { name: 'Minimum', values: boundedPoints.map(([minimum]) => minimum) },
+        { name: 'Maximum', values: boundedPoints.map(([, maximum]) => maximum) },
+      ],
+    }
+  }
   // Ein Wert je Beschriftung. Eine Linie nur, wenn die Beschriftungen Zeitpunkte sind; sonst Balken
-  // (eine Linie zwischen "Team Dev" und "Team Support" waere irrefuehrend). Bei Bereichen ("60-90%") zaehlt der hoechste Wert.
+  // (eine Linie zwischen "Team Dev" und "Team Support" waere irrefuehrend).
   const temporal = points.every((point) => point.label && TEMPORAL_LABEL.test(point.label))
   const finalKind = kind === 'line' && !temporal ? 'bar' : kind
   return {

@@ -3,7 +3,9 @@ import { computed, nextTick, onMounted, ref, shallowRef } from 'vue'
 import { loadAudioPacks, splitImportFiles } from '../utils/audioPack.js'
 import { EMPTY_COACH_REGISTRY } from '../utils/coachImport.js'
 import { EMPTY_FIGURE_REGISTRY } from '../utils/figureImport.js'
+import { EMPTY_PRACTICE_REGISTRY } from '../utils/practiceImport.js'
 import { EMPTY_SPEAKING_REGISTRY } from '../utils/speakingImport.js'
+import { registerTracks, splitTrackFiles } from '../utils/practiceAudio.js'
 import { createPrivateLibraryController, storeProblemText } from '../utils/privateLibraryController.js'
 import { KIND_LABELS } from '../utils/privateLibraryPersistence.js'
 
@@ -20,9 +22,17 @@ const props = defineProps({
     type: Object,
     default: () => EMPTY_FIGURE_REGISTRY,
   },
+  currentPractice: {
+    type: Object,
+    default: () => EMPTY_PRACTICE_REGISTRY,
+  },
   currentSpeaking: {
     type: Object,
     default: () => EMPTY_SPEAKING_REGISTRY,
+  },
+  currentTracks: {
+    type: Object,
+    default: () => ({}),
   },
   // Die App stellt einen App-weiten Controller bereit (Wiederherstellen beim Start, lokale Speicherung).
   // Ohne ihn arbeitet der Importer eigenstaendig und meldet Ergebnisse wie bisher ueber Events.
@@ -32,17 +42,18 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['libraries-loaded', 'audio-pack-loaded', 'coach-loaded', 'figures-loaded', 'speaking-loaded'])
+const emit = defineEmits(['libraries-loaded', 'audio-pack-loaded', 'coach-loaded', 'figures-loaded', 'practice-loaded', 'speaking-loaded', 'practice-audio-loaded'])
 const fileInput = ref(null)
 
 const controller =
   props.controller ??
   createPrivateLibraryController({
-    getRegistries: () => ({ quiz: props.currentRegistry, coach: props.currentCoach, figures: props.currentFigures, speaking: props.currentSpeaking }),
+    getRegistries: () => ({ quiz: props.currentRegistry, coach: props.currentCoach, figures: props.currentFigures, practice: props.currentPractice, speaking: props.currentSpeaking }),
     apply: {
       quiz: (result) => emit('libraries-loaded', result),
       coach: (result) => emit('coach-loaded', result),
       figures: (result) => emit('figures-loaded', result),
+      practice: (result) => emit('practice-loaded', result),
       speaking: (result) => emit('speaking-loaded', result),
     },
   })
@@ -63,10 +74,15 @@ async function processFiles(files, input) {
   // .zip -> gemeinsames Audio-Pack, alles andere wie bisher -> Lernbibliotheken.
   // Die Libraries werden zuerst und unabhaengig vom Audio-Pack importiert:
   // ein defektes ZIP darf den Library-Import nie beeintraechtigen.
-  // Audio-Pakete (.zip) speichert die App getrennt von den JSON-Bibliotheken (audioPackStore.js, siehe App.vue).
+  // Einzelne MP3-Dateien sind Aufnahmen fuer die Hoerverstehens-Uebungen (nicht das ZIP-Audio-Pack) und werden
+  // nur als lokale Objekt-URLs bereitgestellt. Gespeichert werden nur JSON-Bibliotheken; die Audio-Packs (.zip) speichert die App (audioPackStore.js) getrennt davon.
   controller.clearNotice()
-  const { libraryFiles: jsonFiles, audioFiles } = splitImportFiles(files)
+  const { trackFiles, otherFiles: nonTrackFiles } = splitTrackFiles(files)
+  const { libraryFiles: jsonFiles, audioFiles } = splitImportFiles(nonTrackFiles)
   const outcomes = await controller.importJson(jsonFiles)
+  if (trackFiles.length > 0) {
+    emit('practice-audio-loaded', await registerTracks(trackFiles, props.currentTracks))
+  }
   if (audioFiles.length > 0) {
     emit('audio-pack-loaded', { ...(await loadAudioPacks(audioFiles)), files: audioFiles })
   }
@@ -116,7 +132,7 @@ function dateText(timestamp) {
 
 function activeVersionOf(record) {
   if (record.kind === 'quiz') return props.currentRegistry.libraryByAreaId?.[record.areaId]?.library.libraryVersion ?? null
-  const registry = { coach: props.currentCoach, figures: props.currentFigures, speaking: props.currentSpeaking }[record.kind]
+  const registry = { coach: props.currentCoach, figures: props.currentFigures, practice: props.currentPractice, speaking: props.currentSpeaking }[record.kind]
   return registry?.entry?.library.libraryVersion ?? null
 }
 
@@ -204,10 +220,11 @@ const checkedLine = computed(() => {
       <div>
         <h2>Lernbibliotheken laden</h2>
         <p>
-          Wähle eine oder mehrere private JSON-Dateien aus (auch die optionale
-          Figuren- und Sprech-Datei), bei Bedarf zusammen mit dem Audio-Pack (.zip). Jede Datei wird einzeln geprüft und nur im Browser
+          Wähle eine oder mehrere private JSON-Dateien aus (auch die optionalen
+          Figuren-, Übungs- und Sprech-Dateien), bei Bedarf zusammen mit dem Audio-Pack (.zip)
+          oder einzelnen Aufnahmen (.mp3). Jede Datei wird einzeln geprüft und nur im Browser
           gelesen - nicht hochgeladen. Gültige JSON-Bibliotheken merkt sich die App zusätzlich
-          nur auf diesem Gerät, ebenso gültige Audio-Packs (.zip).
+          nur auf diesem Gerät, ebenso gültige Audio-Packs (.zip). Einzelne Aufnahmen (.mp3) gelten nur für die laufende Sitzung.
         </p>
       </div>
 
@@ -216,7 +233,7 @@ const checkedLine = computed(() => {
         ref="fileInput"
         class="visually-hidden"
         type="file"
-        accept=".json,application/json,.zip,application/zip,application/x-zip-compressed"
+        accept=".json,application/json,.zip,application/zip,application/x-zip-compressed,.mp3,audio/mpeg"
         multiple
         @change="handleFileChange"
       />

@@ -6,6 +6,7 @@ import App from '../../App.vue'
 import { createPrivateLibraryStore } from '../../utils/privateLibraryStore.js'
 import { coachLibraryData } from '../../utils/__tests__/coachTestHelpers.js'
 import { figureData } from '../../utils/__tests__/figureTestHelpers.js'
+import { practiceData } from '../../utils/__tests__/practiceTestHelpers.js'
 import { fileOf, freshEnvironment, quizData, quotaError } from '../../utils/__tests__/privateStorageTestHelpers.js'
 import { createFakeBroadcast, makeTab, storedSnapshot } from '../../utils/__tests__/privateTabHelpers.js'
 
@@ -284,14 +285,15 @@ describe('B. Alle vier JSON-Arten nach App-Neustart (Oberflaeche)', () => {
   it('Quiz, Lerncoach, Diagramm-Figuren und Uebungen: Neustart aktiviert alle vier ueber den normalen Importpfad', async () => {
     const first = mountApp()
     await settled(first)
-    await chooseFiles(first, [fileOf(quizData(), 'quiz.json'), fileOf(coachLibraryData(), 'coach.json'), fileOf(figureData(), 'figuren.json')])
-    expect((await storedSnapshot()).keys).toEqual(['coach@1', 'figures@1', 'quiz:test-area@1'])
+    await chooseFiles(first, [fileOf(quizData(), 'quiz.json'), fileOf(coachLibraryData(), 'coach.json'), fileOf(figureData(), 'figuren.json'), fileOf(practiceData(), 'uebungen.json')])
+    expect((await storedSnapshot()).keys).toEqual(['coach@1', 'figures@1', 'practice@1', 'quiz:test-area@1'])
 
     const second = await restart(first)
     expect(activeAreas(second)).toEqual(['test-area'])
     expect(navigator(second).props('coachEntry')).not.toBeNull()
     expect(second.vm.figureRegistry.entry.library.figures).toHaveLength(2)
-    expect(second.findAll('[data-stored-status]').map((node) => node.text())).toEqual(Array(3).fill('✓ In dieser Sitzung einsatzbereit – Version 1'))
+    expect(second.vm.practiceRegistry.entry.library.units).toHaveLength(2)
+    expect(second.findAll('[data-stored-status]').map((node) => node.text())).toEqual(Array(4).fill('✓ In dieser Sitzung einsatzbereit – Version 1'))
     expect(second.find('[aria-label="Importbericht"]').exists()).toBe(false)
   })
 })

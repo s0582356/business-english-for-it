@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { getPracticeUnits, hasModelAnswers, hasVerifiedKey } from '../utils/practiceLibrary.js'
 
 const props = defineProps({
   libraryByAreaId: { type: Object, default: () => ({}) },
@@ -13,9 +14,11 @@ const props = defineProps({
   coachConflict: { type: Object, default: null },
   speakingEntry: { type: Object, default: null },
   speakingConflict: { type: Object, default: null },
+  practiceEntry: { type: Object, default: null },
+  practiceTracks: { type: Object, default: () => ({}) },
 })
 
-const emit = defineEmits(['open-area', 'resume-area', 'open-group', 'back-to-groups', 'open-lesson', 'start-scenario', 'back-to-areas', 'back-to-lessons', 'request-import', 'open-coach', 'open-speaking'])
+const emit = defineEmits(['open-area', 'resume-area', 'open-group', 'back-to-groups', 'open-lesson', 'start-scenario', 'back-to-areas', 'back-to-lessons', 'request-import', 'open-coach', 'open-speaking', 'open-practice'])
 
 const knownAreas = [
   { id: 'telephoning', icon: '📞', title: 'Business Telephoning' },
@@ -101,6 +104,13 @@ const groupOfSelectedArea = computed(() => groupCards.value.find((group) => grou
 
 const selectedArea = computed(() => allAreaCards.value.find((area) => area.id === props.selectedAreaId) ?? null)
 const selectedLesson = computed(() => selectedArea.value?.library.lessons.find((lesson) => lesson.lessonId === props.selectedLessonId) ?? null)
+// Hoerverstehens- und Schreibuebungen, die zur geoeffneten Lektion gehoeren (aus der optionalen Uebungs-Datei).
+const practiceUnits = computed(() => (selectedArea.value && selectedLesson.value ? getPracticeUnits(props.practiceEntry, selectedArea.value.id, selectedLesson.value.lessonId) : []))
+function practiceMeta(unit) {
+  if (unit.kind === 'writing') return `Schreibübung · ungefähr ${unit.targetWords} Wörter`
+  const audio = props.practiceTracks[unit.audioFile] ? 'Aufnahme geladen' : 'Aufnahme noch nicht geladen'
+  return `Hörverstehen · ${unit.questions.length} Fragen · ${audio}${hasVerifiedKey(unit) ? '' : ' · ohne Lösungsschlüssel'}${hasModelAnswers(unit) ? ' · mit Lernmusterantworten' : ''}`
+}
 function progressFor(items) { return { completed: items.filter((item) => props.itemStatuses[item.id]?.status === 'correct').length, total: items.length } }
 function lessonItemCount(lesson) { return lesson.scenarios.reduce((count, scenario) => count + scenario.items.length, 0) }
 </script>
@@ -186,5 +196,7 @@ function lessonItemCount(lesson) { return lesson.scenarios.reduce((count, scenar
     <button type="button" class="back-button" @click="emit('back-to-lessons')">← Zurück zu den Lektionen</button>
     <div class="navigator-heading"><p class="eyebrow">{{ selectedArea.title }}</p><h2>{{ selectedLesson.lessonTitle }}</h2><p>Szenario auswählen und gezielt trainieren.</p></div>
     <div class="navigator-list"><article v-for="scenario in selectedLesson.scenarios" :key="scenario.scenarioId" class="navigator-list-card scenario-card"><span class="navigator-list-content"><strong>{{ scenario.scenarioTitle }}</strong><small>{{ scenario.items.length }} Aufgaben · {{ progressFor(scenario.items).completed }}/{{ scenario.items.length }} richtig</small></span><button type="button" class="primary-button" @click="emit('start-scenario', scenario.scenarioId)">Lernen</button></article></div>
+    <div v-if="practiceUnits.length" class="navigator-heading practice-heading"><h3>Hören &amp; Schreiben</h3></div>
+    <div v-if="practiceUnits.length" class="navigator-list" aria-label="Übungen zu dieser Lektion"><article v-for="unit in practiceUnits" :key="unit.unitId" class="navigator-list-card scenario-card practice-card"><span class="navigator-list-content"><strong>{{ unit.title }}</strong><small>{{ practiceMeta(unit) }}</small></span><button type="button" class="primary-button" @click="emit('open-practice', unit.unitId)">Öffnen</button></article></div>
   </section>
 </template>

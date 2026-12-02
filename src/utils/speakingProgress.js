@@ -5,6 +5,7 @@
 // niemals Aufgaben- oder Antworttexte. Ist localStorage nicht verfuegbar, arbeitet die App ohne Speicherung weiter.
 
 export const SPEAKING_PROGRESS_KEY = 'businessEnglishSpeakingProgress:v1'
+export const SPEAKING_POSITION_KEY = 'businessEnglishSpeakingPosition:v1'
 export const SPEAKING_STATUS = Object.freeze({ MASTERED: 'mastered', PRACTICE: 'practice' })
 
 const SCHEMA_VERSION = 1
@@ -46,6 +47,31 @@ export function saveSpeakingProgress(libraryId, progress) {
   try {
     const libraries = { ...readAll(), [libraryId]: progress }
     window.localStorage.setItem(SPEAKING_PROGRESS_KEY, JSON.stringify({ schemaVersion: SCHEMA_VERSION, libraries }))
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Letzte sichtbare V4-Uebung separat vom Beherrscht-Status. Ungueltige oder aus einer
+// spaeteren Bibliotheksversion entfernte IDs werden von der Ansicht einfach ignoriert.
+export function loadSpeakingPosition(libraryId) {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(SPEAKING_POSITION_KEY) ?? 'null')
+    const value = parsed?.schemaVersion === SCHEMA_VERSION ? parsed.libraries?.[libraryId] : null
+    if (typeof value?.categoryId === 'string' && typeof value?.exerciseId === 'string') return value
+  } catch {
+    // Ohne gueltigen Speicher beginnt die Ansicht wie bisher bei der ersten Uebung.
+  }
+  return null
+}
+
+export function saveSpeakingPosition(libraryId, position) {
+  if (!position || typeof position.categoryId !== 'string' || typeof position.exerciseId !== 'string') return false
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(SPEAKING_POSITION_KEY) ?? 'null')
+    const libraries = parsed?.schemaVersion === SCHEMA_VERSION && parsed.libraries && typeof parsed.libraries === 'object' ? parsed.libraries : {}
+    window.localStorage.setItem(SPEAKING_POSITION_KEY, JSON.stringify({ schemaVersion: SCHEMA_VERSION, libraries: { ...libraries, [libraryId]: position } }))
     return true
   } catch {
     return false

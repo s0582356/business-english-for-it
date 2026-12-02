@@ -29,8 +29,14 @@ async function selectFiles(wrapper, files) {
   const input = wrapper.get('input[type="file"]')
   Object.defineProperty(input.element, 'files', { value: files, configurable: true })
   await input.trigger('change')
-  await flushPromises()
-  await new Promise((resolve) => setTimeout(resolve, 20))
+  const expectsLibraries = files.some((file) => !isAudioPackFile(file))
+  const expectsAudio = files.some(isAudioPackFile)
+  const deadline = Date.now() + 1000
+  while ((expectsLibraries && !wrapper.emitted('libraries-loaded')) || (expectsAudio && !wrapper.emitted('audio-pack-loaded'))) {
+    if (Date.now() >= deadline) throw new Error('Importer-Ereignisse wurden nicht rechtzeitig ausgeloest.')
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
   await flushPromises()
 }
 
@@ -78,6 +84,15 @@ describe('Audio-Pack Reader (zip.js, nur Inhaltsverzeichnis beim Laden)', () => 
     expect(result.report.loaded).toEqual([{ fileName: 'business-english-audio-v1.zip', fileCount: 1 }])
     expect(result.pack.has('a__x__q__11111111.mp3')).toBe(true)
     expect((await loadAudioPacks([broken])).pack).toBeNull()
+  })
+
+  it('lehnt ein W3-Paket ohne freigegebenes Referenzmanifest ab, statt es still zu aktivieren', async () => {
+    const staged = await makeZip({ 'w3-speaking__w3-es-001__q__11111111.mp3': new Uint8Array([1, 2, 3]) }, 'mixed-phonon-pocket-v2.zip')
+    const result = await loadAudioPacks([staged])
+    expect(result.pack).toBeNull()
+    expect(result.report.loaded).toEqual([])
+    expect(result.report.errors[0]).toMatchObject({ code: 'w3-untrusted-profile' })
+    expect(result.report.errors[0].reason).toContain('mixed-phonon-pocket-v2')
   })
 })
 
