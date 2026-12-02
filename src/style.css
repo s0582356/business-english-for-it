@@ -682,21 +682,12 @@ h1 {
   font-size: 0.86rem;
 }
 
-.audio-attribution {
+.audio-notice {
   flex-basis: 100%;
   max-width: 46rem;
   margin: 0 auto;
-  text-align: left;
-  line-height: 1.5;
-}
-
-.audio-attribution summary {
-  cursor: pointer;
   text-align: center;
-}
-
-.audio-attribution p {
-  margin: 8px 0 0;
+  line-height: 1.5;
 }
 
 /* ---- Mobile ---- */

@@ -24,7 +24,7 @@ import { createPrivateLibraryController } from './utils/privateLibraryController
 import { loadAudioPacks } from './utils/audioPack.js'
 import { createAudioPackStorage } from './utils/audioPackStore.js'
 import { BUNDLED_W3_V4_ENTRY } from './utils/w3BundledContent.js'
-import { AUDIO_ATTRIBUTION } from './utils/audioAttribution.js'
+import { AUDIO_NOTICE } from './utils/audioAttribution.js'
 
 const THEME_STORAGE_KEY = 'businessEnglishTheme'
 
@@ -771,10 +771,7 @@ function backToHome() {
     </section>
 
     <footer class="app-footer">
-      <details class="audio-attribution">
-        <summary>{{ AUDIO_ATTRIBUTION.summary }}</summary>
-        <p v-for="paragraph in AUDIO_ATTRIBUTION.paragraphs" :key="paragraph">{{ paragraph }}</p>
-      </details>
+      <p class="audio-notice">{{ AUDIO_NOTICE }}</p>
       <span>Business English · V2</span>
     </footer>
   </main>
