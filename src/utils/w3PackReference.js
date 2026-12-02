@@ -47,7 +47,7 @@ export const STAGED_MIXED_PHONON_POCKET_V2 = Object.freeze({
   ...STAGED_W3_V4_PACK_CONTRACT,
   state: 'import-approved',
   manifestName: 'w3-audio-manifest-v2.json',
-  manifestSha256: 'fd74d608b19ecd06dca33b3b035fa4b84c5c2af63bce1deddda1dd78263bff74',
+  manifestSha256: '85e4b97016dd8729f96d42db16a4734d8daa02a9bea96cb42b950a7fbf4a98f1',
   manifestMaxBytes: 256 * 1024,
   maxFileBytes: 5 * 1024 * 1024,
   requiredUnits: Object.freeze([]),

@@ -18,10 +18,10 @@ import {
   isW3ProfileActive,
 } from '../w3PackReference.js'
 
-const ZIP_NAME = 'business-english-audio-w3-v4-mixed-phonon-pocket-v2.zip'
+const ZIP_NAME = 'business-english-audio-w3-v4-mixed-phonon-pocket-v2-r2.zip'
 const ZIP_URL = new URL(`../../../private/READY_TO_IMPORT/${ZIP_NAME}`, import.meta.url)
 const V4_URL = new URL('../../../private/READY_TO_IMPORT/w3-easy-speaking-discussion.json', import.meta.url)
-const ZIP_SHA256 = '71839c70dae537cdc892f8ae4acf13a99a9688be6bb24c4d9c596983b31b9d5e'
+const ZIP_SHA256 = '0f8f22dfd9be1695f3835795b57739a6e3e3bdfc3d768f7fb046dacf7b70df45'
 
 const memoryStorage = () => {
   const values = new Map()
