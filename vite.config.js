@@ -36,7 +36,7 @@ function w3V4ContentPlugin() {
 // vorhandenen Fixtures. In einer sauberen Release-Kopie ohne `private/` werden sie ausgelassen.
 const FIXTURES = [
   './private/w3/w3-easy-speaking-discussion.json',
-  './private/READY_TO_IMPORT/business-english-audio-w3-v4-mixed-phonon-pocket-v2-r2.zip',
+  './private/READY_TO_IMPORT/business-english-audio-w3-v4-mixed-phonon-pocket-v2-r3.zip',
   './M2_HANDOFF/M2_AUDIO_PLAN.csv',
   './M1C_HANDOFF/M1C_REUSE_VERIFIZIERT.csv',
   './pilot-audio-004/pilot-manifest-app.json',

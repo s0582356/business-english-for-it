@@ -4,7 +4,7 @@
 export const AUDIO_ATTRIBUTION = Object.freeze({
   summary: 'KI-erzeugte Stimmen & Lizenzhinweise',
   paragraphs: Object.freeze([
-    'Alle englischen Audioaufnahmen sind künstlich erzeugt (synthetische Sprache). Es handelt sich nicht um Aufnahmen realer Personen.',
-    'Erzeugt wurden sie lokal mit Phonon 31M (Gradium; Modell, Tokenizer und Stimmen unter Apache-2.0) und Pocket TTS (Kyutai; Software unter MIT, Modell „without voice cloning“ unter CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). Die Stimmen Juniper, Imogen und Bryony stammen aus dem Phonon-Stimmenkatalog, die Stimme Stuart Bell aus der Voice-Zero-Auswahl des Kyutai-Stimmen-Repositories (CC0). Es wurde nichts geklont.',
+    'Diese öffentliche App liefert keine Audiodateien aus. Optional privat importierte englische Audiodateien sind künstlich erzeugte, synthetische Sprache und keine Originalaufnahmen der gesprochenen Sätze durch die genannten Personen.',
+    'Erzeugt wurden sie lokal mit Phonon 31M (Gradium; Modell, Tokenizer und Stimmen unter Apache-2.0) und Pocket TTS (Kyutai; Software unter MIT, Modell „without voice cloning“ unter CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). Juniper, Imogen und Bryony sind Phonon-Katalogstimmen; Stuart Bell stammt aus der Voice-Zero-Auswahl des Kyutai-Stimmen-Repositories (CC0). Im Projekt wurde keine Stimme einer Person neu geklont.',
   ]),
 })

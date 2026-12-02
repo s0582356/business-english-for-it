@@ -36,7 +36,7 @@ describe('M1/M2: vollstaendiger W3-V4-Paketvertrag ist importfreigegeben, aber n
       trustedManifestAvailable: true,
     })
     expect(STAGED_MIXED_PHONON_POCKET_V2.manifestName).toBe('w3-audio-manifest-v2.json')
-    expect(STAGED_MIXED_PHONON_POCKET_V2.manifestSha256).toBe('85e4b97016dd8729f96d42db16a4734d8daa02a9bea96cb42b950a7fbf4a98f1')
+    expect(STAGED_MIXED_PHONON_POCKET_V2.manifestSha256).toBe('158e9074e5b89dc23b18bb796e2ea1ec56943097a59494d5acc1ce52e2ce4e21')
     expect(W3_TRUSTED_PACK_REFERENCES.map(({ profile }) => profile)).toContain(NEXT_W3_AUDIO_PROFILE)
     expect(isW3ProfileActive(NEXT_W3_AUDIO_PROFILE)).toBe(false)
     expect(W3_AUDIO_PROFILE).not.toBe(NEXT_W3_AUDIO_PROFILE)
