@@ -12,6 +12,7 @@ import ChartFigure from './components/ChartFigure.vue'
 import ListeningPractice from './components/ListeningPractice.vue'
 import WritingPractice from './components/WritingPractice.vue'
 import EasySpeaking from './components/EasySpeaking.vue'
+import AudioLearnMode from './components/AudioLearnMode.vue'
 import { AUDIO_CONTROLLER_KEY, createAudioController } from './utils/audioController.js'
 import { PLAYBACK_RATE_MAX, PLAYBACK_RATE_MIN, PLAYBACK_RATE_STEP, formatPlaybackRate } from './utils/audioSettings.js'
 import { recordItemResult, saveLastPosition, getAreaItemStatuses, getLastPosition, resolveNextOpenTarget } from './utils/progressStorage.js'
@@ -121,7 +122,7 @@ onBeforeUnmount(() => {
   releaseTracks(practiceTracks.value)
 })
 
-const view = ref('home') // 'home' | 'lessons' | 'scenarios' | 'run' | 'result' | 'coach' | 'coach-run' | 'practice' | 'speaking'
+const view = ref('home') // 'home' | 'lessons' | 'scenarios' | 'run' | 'result' | 'coach' | 'coach-run' | 'practice' | 'speaking' | 'audio-learn'
 
 // Lerncoach: eigene Bibliothek (nur im Speicher), eigener Fortschritt (coachStorage.js).
 const coachRegistry = ref({ entry: null, conflict: null })
@@ -230,6 +231,10 @@ function onSpeakingLoaded(result) {
 function openSpeaking() {
   if (!speakingRegistry.value.entry || speakingRegistry.value.conflict) return
   view.value = 'speaking'
+}
+
+function openAudioLearn() {
+  view.value = 'audio-learn'
 }
 
 function openCoach() {
@@ -543,6 +548,7 @@ function backToHome() {
         :speaking-conflict="speakingRegistry.conflict"
         @open-coach="openCoach"
         @open-speaking="openSpeaking"
+        @open-audio-learn="openAudioLearn"
         @open-area="openArea"
         @resume-area="resumeArea"
         @open-group="openGroup"
@@ -658,6 +664,15 @@ function backToHome() {
       @open-practice="openPractice"
       @back-to-areas="backToAreas"
       @back-to-lessons="backToLessons"
+    />
+
+    <AudioLearnMode
+      v-else-if="view === 'audio-learn'"
+      :library-by-area-id="libraryRegistry.libraryByAreaId"
+      :conflicts-by-area-id="libraryRegistry.conflictsByAreaId"
+      :speaking-entry="speakingRegistry.conflict ? null : speakingRegistry.entry"
+      :coach-entry="coachRegistry.conflict ? null : coachRegistry.entry"
+      @back="view = 'home'"
     />
 
     <EasySpeaking

@@ -172,10 +172,11 @@ export function createAudioController({ createAudio, policy = defaultAudioPolicy
     releaseRetired({ force: true }) // gestoppt: zurueckgestellte URLs werden nicht mehr gebraucht
   }
 
-  // true = Wiedergabe gestartet. Wirft nie.
-  // rate: optionales Einmal-Tempo nur fuer diese Wiedergabe (null = globales Tempo).
-  async function playFile(name, { owner = null, auto = false, rate = null } = {}) {
-    if (!audioEnabled.value || !name || !pack.value) return false
+  // { started, ended } - started: Wiedergabe gestartet; ended: Promise<'ended' | 'interrupted' | 'error'> (nur bei started).
+  // Wirft nie. rate: optionales Einmal-Tempo nur fuer diese Wiedergabe (null = globales Tempo).
+  async function startFile(name, { owner = null, auto = false, rate = null, wantEnd = false } = {}) {
+    const failed = { started: false, ended: null }
+    if (!audioEnabled.value || !name || !pack.value) return failed
     const seq = ++playSeq
     currentOwner = owner
 
@@ -183,24 +184,61 @@ export function createAudioController({ createAudio, policy = defaultAudioPolicy
     if (!url) {
       player.stop()
       url = await loadUrl(name)
-      if (seq !== playSeq || !url) return false
+      if (seq !== playSeq || !url) return failed
     }
 
-    const playing = player.play(url, { rate })
+    const playing = player.play(url, { rate, wantEnd })
     releaseRetired() // der Player hat jetzt eine neue Quelle: zurueckgestellte URLs freigeben
     const result = await playing
-    if (seq !== playSeq || result.stale) return false
+    if (seq !== playSeq || result.stale) return failed
     if (result.ok) {
       autoplayBlocked.value = false
-      return true
+      return { started: true, ended: result.ended }
     }
     if (result.error?.name === 'NotAllowedError') {
       // iOS/Safari hat das automatische Starten blockiert: kein Fehler, nur Hinweis.
       if (auto) autoplayBlocked.value = true
-      return false
+      return failed
     }
     markBroken(name)
-    return false
+    return failed
+  }
+
+  // AUDIO-182 (Audio-Lernmodus): stille Audiostrecke ueber dasselbe wiederverwendete Audio-Element. Sie haelt die Audio-Sitzung waehrend
+  // Denk- und Uebergangspausen offen (wichtig fuer iOS bei gesperrtem Bildschirm) und ist reiner Zusatz: Ergebnis wird nicht abgewartet.
+  const silenceUrls = new Map() // ganze Sekunden -> Object-URL
+  function silenceUrl(ms) {
+    const seconds = Math.max(1, Math.min(60, Math.ceil(ms / 1000)))
+    if (!silenceUrls.has(seconds)) {
+      const rate = 8000
+      const bytes = rate * 2 * seconds
+      const buffer = new ArrayBuffer(44 + bytes)
+      const view = new DataView(buffer)
+      const text = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)) }
+      text(0, 'RIFF'); view.setUint32(4, 36 + bytes, true); text(8, 'WAVE'); text(12, 'fmt ')
+      view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true)
+      view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true)
+      text(36, 'data'); view.setUint32(40, bytes, true)
+      silenceUrls.set(seconds, URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' })))
+    }
+    return silenceUrls.get(seconds)
+  }
+
+  function playSilence(ms, { owner = null } = {}) {
+    if (!audioEnabled.value || !pack.value || typeof URL.createObjectURL !== 'function') return false
+    try {
+      playSeq++
+      currentOwner = owner
+      Promise.resolve(player.play(silenceUrl(ms), { rate: 1 })).catch(() => {})
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  // true = Wiedergabe gestartet. Wirft nie.
+  async function playFile(name, options) {
+    return (await startFile(name, options)).started
   }
 
   function setPack(newPack) {
@@ -304,6 +342,8 @@ export function createAudioController({ createAudio, policy = defaultAudioPolicy
     stop()
     disposed = true
     releaseAllUrls()
+    for (const url of silenceUrls.values()) if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url)
+    silenceUrls.clear()
   }
 
   return {
@@ -323,6 +363,8 @@ export function createAudioController({ createAudio, policy = defaultAudioPolicy
     prepare,
     prefetchQuestion,
     playFile,
+    playSilence,
+    playFileUntilEnd: (name, options) => startFile(name, { ...options, wantEnd: true }),
     stop,
     unlock,
     dispose,

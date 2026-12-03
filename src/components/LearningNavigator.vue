@@ -18,7 +18,7 @@ const props = defineProps({
   practiceTracks: { type: Object, default: () => ({}) },
 })
 
-const emit = defineEmits(['open-area', 'resume-area', 'open-group', 'back-to-groups', 'open-lesson', 'start-scenario', 'back-to-areas', 'back-to-lessons', 'request-import', 'open-coach', 'open-speaking', 'open-practice'])
+const emit = defineEmits(['open-area', 'resume-area', 'open-group', 'back-to-groups', 'open-lesson', 'start-scenario', 'back-to-areas', 'back-to-lessons', 'request-import', 'open-coach', 'open-speaking', 'open-practice', 'open-audio-learn'])
 
 const knownAreas = [
   { id: 'telephoning', icon: '📞', title: 'Business Telephoning' },
@@ -64,6 +64,12 @@ const speakingCard = computed(() => ({
   status: props.speakingConflict ? 'conflict' : props.speakingEntry ? 'loaded' : 'missing',
   exerciseCount: props.speakingEntry?.library.exercises.length ?? 0,
 }))
+
+// Eigenstaendige Kachel "Audio-Lernmodus" nur auf der Startansicht (kein Bereich im Sinne der Zaehler).
+const audioLearnCard = computed(() => {
+  const loaded = Object.keys(props.libraryByAreaId).length + (props.coachEntry ? 1 : 0) + (props.speakingEntry ? 1 : 0)
+  return { status: loaded > 0 ? 'loaded' : 'missing' }
+})
 
 const groupCards = computed(() => areaGroups.map((group) => {
   const areas = group.areas.map(buildAreaCard)
@@ -180,6 +186,18 @@ function lessonItemCount(lesson) { return lesson.scenarios.reduce((count, scenar
         <template v-else>
           <p class="coach-card-status">Noch nicht geladen</p>
           <p class="navigator-meta">Für die Sprechübungen ist noch keine Bibliothek geladen.</p>
+          <button type="button" class="secondary-button" @click="emit('request-import')">Lernbibliotheken laden</button>
+        </template>
+      </article>
+      <article v-if="!selectedGroup" class="navigator-card navigator-card-audiolearn" aria-label="Audio-Lernmodus">
+        <span class="area-card-icon" aria-hidden="true">🎧</span><h3>Audio-Lernmodus</h3>
+        <p class="navigator-meta">Englisch hören und lernen – auch unterwegs</p>
+        <template v-if="audioLearnCard.status === 'loaded'">
+          <p class="navigator-status navigator-status-loaded">Rubrik wählen, Start, zuhören</p>
+          <button type="button" class="primary-button" @click="emit('open-audio-learn')">Audio-Lernmodus öffnen</button>
+        </template>
+        <template v-else>
+          <p class="navigator-status">Noch keine Aufgaben geladen</p>
           <button type="button" class="secondary-button" @click="emit('request-import')">Lernbibliotheken laden</button>
         </template>
       </article>

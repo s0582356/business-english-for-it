@@ -118,7 +118,7 @@ describe('LearningNavigator - W3-Gruppe', () => {
 
   it('zeigt auf der Startseite die W3-Hauptkachel zusätzlich zu den vier bestehenden Bereichen', () => {
     const wrapper = mountNavigator({ libraryByAreaId: {} })
-    expect(cardTitles(wrapper)).toEqual([...W2_TITLES, 'Business English W3'])
+    expect(cardTitles(wrapper)).toEqual([...W2_TITLES, 'Business English W3', 'Audio-Lernmodus'])
     const group = wrapper.get('.navigator-card-group')
     expect(group.text()).toContain('0 von 3 Bereichen geladen')
     expect(group.get('button').text()).toBe('Öffnen')
@@ -126,7 +126,7 @@ describe('LearningNavigator - W3-Gruppe', () => {
 
   it('zeigt die drei W3-Bereiche nicht als eigene Karten auf der Startseite - auch nicht, wenn ihre Bibliotheken geladen sind', () => {
     const wrapper = mountNavigator({ libraryByAreaId: { 'w3-unterricht': neutralLibrary(), 'w3-klausurtraining': neutralLibrary() } })
-    expect(cardTitles(wrapper)).toEqual([...W2_TITLES, 'Business English W3'])
+    expect(cardTitles(wrapper)).toEqual([...W2_TITLES, 'Business English W3', 'Audio-Lernmodus'])
     expect(wrapper.text()).toContain('2 von 3 Bereichen geladen')
     for (const title of W3_TITLES) expect(cardTitles(wrapper)).not.toContain(title)
     expect(wrapper.text()).not.toContain('Lernbereich: w3-')
@@ -204,14 +204,14 @@ describe('LearningNavigator - W3-Gruppe', () => {
 
   it('zeigt unbekannte Bereiche weiterhin, nach der W3-Kachel', () => {
     const wrapper = mountNavigator({ libraryByAreaId: { 'security-english': neutralLibrary('Security English') } })
-    expect(cardTitles(wrapper)).toEqual([...W2_TITLES, 'Business English W3', 'Security English'])
+    expect(cardTitles(wrapper)).toEqual([...W2_TITLES, 'Business English W3', 'Security English', 'Audio-Lernmodus'])
   })
 
   it('Regression: Gruppenkarte "w3" und importierter Bereich mit areaId "w3" erzeugen keine doppelten Vue-Schlüssel', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       const wrapper = mountNavigator({ libraryByAreaId: { 'w3': neutralLibrary('Neutral W3 Area') } })
-      expect(cardTitles(wrapper)).toEqual([...W2_TITLES, 'Business English W3', 'Neutral W3 Area'])
+      expect(cardTitles(wrapper)).toEqual([...W2_TITLES, 'Business English W3', 'Neutral W3 Area', 'Audio-Lernmodus'])
       expect(wrapper.findAll('.navigator-card-group')).toHaveLength(1)
       expect(wrapper.findAll('.navigator-card-loaded')).toHaveLength(1)
 
