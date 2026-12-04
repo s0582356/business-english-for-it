@@ -175,12 +175,12 @@ describe('Audio-Lernmodus: automatischer Ablauf einer Rubrik', () => {
     await open(wrapper, 'email-writing')
     await wrapper.get('.learn-gear').trigger('click')
     const choose = (group, text) => wrapper.get(`[aria-label="${group}"]`).findAll('[role="radio"]').find((candidate) => candidate.text() === text).trigger('click')
-    await choose('Wiedergabegeschwindigkeit', '1,25×')
+    await choose('Wiedergabegeschwindigkeit', '1,10×')
     await choose('Denkpause', '3 s')
     await choose('Übergangspause', '1 s')
     await buttonOf(wrapper, 'Fertig').trigger('click')
     await wrapper.get('.learn-play').trigger('click')
-    expect(source.rates).toEqual([1.25])
+    expect(source.rates).toEqual([1.1])
     await source.finish()
     await vi.advanceTimersByTimeAsync(3000)
     expect(source.spoken.at(-1)).toBe('answer:e1')
@@ -188,8 +188,26 @@ describe('Audio-Lernmodus: automatischer Ablauf einer Rubrik', () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(source.spoken.at(-1)).toBe('question:e2')
     const stored = JSON.parse(window.localStorage.getItem(LEARN_STORAGE_KEY))
-    expect(stored).toMatchObject({ rate: 1.25, thinkSeconds: 3, transitionSeconds: 1, rubricId: 'email-writing' })
+    expect(stored).toMatchObject({ rate: 1.1, thinkSeconds: 3, transitionSeconds: 1, rubricId: 'email-writing' })
     expect(JSON.stringify(stored)).not.toMatch(/Question|Answer/)
+  })
+
+  it('Geschwindigkeit: genau fuenf Schaltflaechen 0,80/0,85/0,90/1,00/1,10; jede Stufe wird exakt an die Wiedergabe uebergeben und gespeichert', async () => {
+    const { wrapper, source } = mountLearn()
+    await open(wrapper, 'email-writing')
+    await wrapper.get('.learn-gear').trigger('click')
+    const group = () => wrapper.get('[aria-label="Wiedergabegeschwindigkeit"]').findAll('[role="radio"]')
+    expect(group().map((button) => button.text())).toEqual(['0,80×', '0,85×', '0,90×', '1,00×', '1,10×'])
+    expect(wrapper.text()).not.toMatch(/0,75|1,25/)
+    const used = []
+    for (const label of ['0,80×', '0,85×', '0,90×', '1,00×', '1,10×']) {
+      await group().find((button) => button.text() === label).trigger('click')
+      expect(group().filter((button) => button.attributes('aria-checked') === 'true').map((button) => button.text())).toEqual([label])
+      used.push(JSON.parse(window.localStorage.getItem(LEARN_STORAGE_KEY)).rate)
+    }
+    expect(used).toEqual([0.8, 0.85, 0.9, 1, 1.1])
+    await wrapper.get('.learn-play').trigger('click') // spielt mit der zuletzt gewaehlten Stufe
+    expect(source.rates).toEqual([1.1])
   })
 
   it('Hauptbildschirm zeigt nur Start/Pause, Zurueck/Weiter, Fortschritt und Zahnrad; Einstellungen stehen im Dialog', async () => {

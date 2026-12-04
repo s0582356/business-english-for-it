@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildRubrics, resolveRubricItems } from '../audioLearnItems.js'
-import { DEFAULT_LEARN_SETTINGS, LEARN_STORAGE_KEY, loadAudioLearnState, saveAudioLearnState } from '../audioLearnSettings.js'
+import { DEFAULT_LEARN_SETTINGS, LEARN_RATES, LEARN_STORAGE_KEY, formatLearnRate, loadAudioLearnState, saveAudioLearnState } from '../audioLearnSettings.js'
 import { LEARN_STATUS as S, createAudioLearnPlayer } from '../audioLearnPlayer.js'
 import { createRecordingSource } from '../audioLearnSources.js'
 import { validateSpeakingLibrary } from '../speakingLibrary.js'
@@ -65,12 +65,37 @@ describe('Einstellungen (v2)', () => {
   beforeEach(() => window.localStorage.clear())
   it('Standardwerte, Speichern/Laden, ungueltige Werte fallen auf Standard, nie Texte', () => {
     expect(loadAudioLearnState()).toMatchObject({ ...DEFAULT_LEARN_SETTINGS, rubricId: null, position: null })
-    saveAudioLearnState({ rate: 0.9, thinkSeconds: 12, transitionSeconds: 5, showText: false, keepScreenOn: false, rubricId: 'telephoning', position: { rubricId: 'telephoning', key: 'telephoning:t2', text: 'GEHEIM' } })
+    saveAudioLearnState({ rate: 0.85, thinkSeconds: 12, transitionSeconds: 5, showText: false, keepScreenOn: false, rubricId: 'telephoning', position: { rubricId: 'telephoning', key: 'telephoning:t2', text: 'GEHEIM' } })
     expect(window.localStorage.getItem(LEARN_STORAGE_KEY)).not.toContain('GEHEIM')
-    expect(loadAudioLearnState()).toMatchObject({ rate: 0.9, thinkSeconds: 12, transitionSeconds: 5, showText: false, keepScreenOn: false, rubricId: 'telephoning', position: { rubricId: 'telephoning', key: 'telephoning:t2' } })
+    expect(loadAudioLearnState()).toMatchObject({ rate: 0.85, thinkSeconds: 12, transitionSeconds: 5, showText: false, keepScreenOn: false, rubricId: 'telephoning', position: { rubricId: 'telephoning', key: 'telephoning:t2' } })
     window.localStorage.setItem(LEARN_STORAGE_KEY, JSON.stringify({ schemaVersion: 2, rate: 3, thinkSeconds: -1, transitionSeconds: 'x', position: { rubricId: 1 } }))
-    expect(loadAudioLearnState()).toMatchObject({ rate: 1, thinkSeconds: 5, transitionSeconds: 2, position: null })
+    expect(loadAudioLearnState()).toMatchObject({ rate: 0.9, thinkSeconds: 5, transitionSeconds: 2, position: null })
     window.localStorage.setItem(LEARN_STORAGE_KEY, '{kaputt')
+    expect(loadAudioLearnState().rate).toBe(1)
+  })
+})
+
+describe('Geschwindigkeitsstufen (APP-183)', () => {
+  beforeEach(() => window.localStorage.clear())
+  const stored = (rate) => window.localStorage.setItem(LEARN_STORAGE_KEY, JSON.stringify({ schemaVersion: 2, rate, thinkSeconds: 8, transitionSeconds: 3, rubricId: 'telephoning', position: { rubricId: 'telephoning', key: 'telephoning:t2' } }))
+  it('genau fuenf Stufen 0,80 / 0,85 / 0,90 / 1,00 / 1,10; 0,75 und 1,25 sind entfernt; Anzeige mit zwei Nachkommastellen', () => {
+    expect([...LEARN_RATES]).toEqual([0.8, 0.85, 0.9, 1, 1.1])
+    expect(LEARN_RATES.map(formatLearnRate)).toEqual(['0,80×', '0,85×', '0,90×', '1,00×', '1,10×'])
+  })
+  it('gueltige gespeicherte Werte bleiben erhalten (auch die neuen 0,80 und 0,85), alle uebrigen Einstellungen unveraendert', () => {
+    for (const rate of [0.8, 0.85, 0.9, 1, 1.1]) {
+      stored(rate)
+      expect(loadAudioLearnState()).toMatchObject({ rate, thinkSeconds: 8, transitionSeconds: 3, rubricId: 'telephoning', position: { key: 'telephoning:t2' } })
+    }
+  })
+  it('nicht mehr unterstuetzte Werte (0,75, 1,25, 1,2, Text, null) werden beim Laden auf 0,90 gesetzt, der Rest bleibt', () => {
+    for (const rate of [0.75, 1.25, 1.2, '1.1', null, -1]) {
+      stored(rate)
+      expect(loadAudioLearnState()).toMatchObject({ rate: 0.9, thinkSeconds: 8, transitionSeconds: 3, rubricId: 'telephoning' })
+    }
+    expect(saveAudioLearnState({ rate: 1.25 }) && loadAudioLearnState().rate).toBe(0.9)
+  })
+  it('ohne gespeicherten Wert bleibt der Standard 1,00 (unveraendert)', () => {
     expect(loadAudioLearnState().rate).toBe(1)
   })
 })
