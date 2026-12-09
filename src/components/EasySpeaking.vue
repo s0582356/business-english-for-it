@@ -7,10 +7,12 @@ import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import AudioButton from './AudioButton.vue'
 import SpeakingChart from './SpeakingChart.vue'
 import { AUDIO_CONTROLLER_KEY } from '../utils/audioController.js'
+import { useGermanHints } from '../utils/germanHints.js'
 import { getW3V4AudioAssignment } from '../utils/w3AudioAssignment.js'
 import { SPEAKING_CATEGORIES, getSpeakingExercises, shuffleChunks, speakingAudioItem, splitSentences } from '../utils/speakingLibrary.js'
 import { SPEAKING_STATUS, loadSpeakingPosition, loadSpeakingProgress, saveSpeakingPosition, saveSpeakingProgress, withSpeakingStatus } from '../utils/speakingProgress.js'
 
+const { showGerman } = useGermanHints()
 const props = defineProps({
   entry: { type: Object, required: true }, // aktive Sprech-Bibliothek { library, fingerprint, ... }
 })
@@ -225,7 +227,7 @@ function roleLabel(key) {
       <SpeakingChart v-if="current.chartData" :key="current.id" :chart-data="current.chartData" :uid="`speaking-chart-${current.id}`" />
 
       <div v-if="current.chunks" class="speaking-builder">
-        <p class="speaking-hint">Deutsch: {{ current.translationDe }}</p>
+        <p v-if="showGerman" class="speaking-hint">Deutsch: {{ current.translationDe }}</p>
         <p class="practice-label">Dein Satz</p>
         <div class="speaking-built" aria-live="polite">
           <button v-for="(chunkIndex, position) in picked" :key="chunkIndex" type="button" class="speaking-chunk speaking-chunk-placed" :aria-label="`${current.chunks[chunkIndex]} – entfernen`" @click="picked.splice(position, 1)">{{ current.chunks[chunkIndex] }}</button>
@@ -247,7 +249,7 @@ function roleLabel(key) {
         <dl class="practice-vocab">
           <div v-for="keyword in current.keywords" :key="keyword.term">
             <dt lang="en">{{ keyword.term }}</dt>
-            <dd>{{ keyword.de ?? '' }}</dd>
+            <dd v-if="showGerman">{{ keyword.de ?? '' }}</dd>
           </div>
         </dl>
       </section>
@@ -264,7 +266,7 @@ function roleLabel(key) {
               <li v-for="(turn, position) in current.turns" :key="position" :class="`speaking-turn speaking-turn-${turn.speaker === Object.keys(current.roles)[0] ? 'first' : 'second'}`">
                 <strong class="speaking-speaker">{{ roleLabel(turn.speaker) }}</strong>
                 <span class="practice-solution-en" lang="en">{{ turn.text }}</span>
-                <small v-if="turn.de" class="speaking-turn-de">{{ turn.de }}</small>
+                <small v-if="showGerman && turn.de" class="speaking-turn-de">{{ turn.de }}</small>
               </li>
             </ol>
           </template>
@@ -281,14 +283,18 @@ function roleLabel(key) {
             <ul class="speaking-arguments" lang="en">
               <li v-for="(sentence, position) in splitSentences(current.modelAnswer)" :key="position">{{ sentence }}</li>
             </ul>
-            <h4>Deutsch</h4>
-            <p>{{ current.translationDe }}</p>
+            <template v-if="showGerman">
+              <h4>Deutsch</h4>
+              <p>{{ current.translationDe }}</p>
+            </template>
           </template>
           <template v-else>
             <h4>Musterantwort</h4>
             <p class="practice-solution-en" lang="en">{{ current.modelAnswer }}</p>
-            <h4>Deutsch</h4>
-            <p>{{ current.translationDe }}</p>
+            <template v-if="showGerman">
+              <h4>Deutsch</h4>
+              <p>{{ current.translationDe }}</p>
+            </template>
           </template>
         </div>
       </div>

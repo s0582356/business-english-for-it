@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import AnswerOption from './AnswerOption.vue'
 import AudioButton from './AudioButton.vue'
+import GermanHint from './GermanHint.vue'
+import { earlyPromptGerman, lateGermanParts } from '../utils/germanHints.js'
 import { useItemAudio } from '../utils/useItemAudio.js'
 
 const props = defineProps({
@@ -51,6 +53,8 @@ function getAnswerClass(option) {
 }
 
 const isCorrect = computed(() => props.selectedAnswer === props.item.correctAnswer)
+const earlyGerman = computed(() => earlyPromptGerman(props.item))
+const lateGerman = computed(() => lateGermanParts(props.item))
 
 const intentLabel = computed(() => {
   if (!props.item.intent) return null
@@ -87,6 +91,7 @@ function toggleMemoryHint() {
       <h2>{{ item.prompt }}</h2>
       <AudioButton v-if="canPlayQuestion" label="Frage anhören" @play="playQuestion" />
     </div>
+    <GermanHint class="de-hint--prompt" :text="earlyGerman" />
 
     <div class="answers">
       <AnswerOption
@@ -109,6 +114,8 @@ function toggleMemoryHint() {
         <span aria-hidden="true">✗</span> Nicht ganz. Passender wäre:
         <strong>{{ item.correctAnswer }}</strong>
       </p>
+      <GermanHint class="de-hint--answer" :text="lateGerman.answer" label="Deutsch:" />
+      <GermanHint class="de-hint--answer" :text="lateGerman.prompt" label="Aufgabe auf Deutsch:" />
 
       <p class="explanation">{{ item.explanation }}</p>
 

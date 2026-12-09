@@ -125,6 +125,19 @@ function validateStep(rawStep, unitLabel, index, ids) {
       requireText(rawStep.hint, stepLabel, 'hint')
       validated.hint = rawStep.hint
     }
+    if (rawStep.de !== undefined && rawStep.de !== null) {
+      // Optionale deutsche Verstaendnishilfen (DE-184): nur Anzeige, nicht Teil der Revision.
+      const de = rawStep.de
+      if (typeof de !== 'object' || Array.isArray(de)) fail(`${stepLabel}: "de" muss ein Objekt sein, falls angegeben.`)
+      const german = {}
+      if (de.prompt !== undefined) { requireText(de.prompt, stepLabel, 'de.prompt'); german.prompt = de.prompt.trim() }
+      if (de.modelAnswers !== undefined) {
+        requireTextList(de.modelAnswers, stepLabel, 'de.modelAnswers')
+        if (de.modelAnswers.length !== rawStep.modelAnswers.length) fail(`${stepLabel}: "de.modelAnswers" braucht genau so viele Einträge wie "modelAnswers".`)
+        german.modelAnswers = de.modelAnswers.map((text) => text.trim())
+      }
+      if (Object.keys(german).length > 0) validated.de = german
+    }
     if (rawStep.variant !== undefined) {
       if (!COACH_PRODUCE_VARIANTS.includes(rawStep.variant)) fail(`${stepLabel}: "variant" muss "${COACH_PRODUCE_VARIANTS.join('" oder "')}" sein.`)
       validated.variant = rawStep.variant
@@ -147,7 +160,9 @@ function validateStep(rawStep, unitLabel, index, ids) {
   }
 
   const step = { ...validated, stepId: rawStep.stepId, type: rawStep.type }
-  return { ...step, revision: contentRevision(step) }
+  // Die deutschen Hilfen ("de") gehoeren nicht zur Revision: bestehende Lernstaende bleiben gueltig.
+  const { de: _german, ...revisionBasis } = step
+  return { ...step, revision: contentRevision(revisionBasis) }
 }
 
 function claimId(ids, id, field) {

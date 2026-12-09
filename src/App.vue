@@ -26,7 +26,10 @@ import { loadAudioPacks } from './utils/audioPack.js'
 import { createAudioPackStorage } from './utils/audioPackStore.js'
 import { BUNDLED_W3_V4_ENTRY } from './utils/w3BundledContent.js'
 import { AUDIO_NOTICE } from './utils/audioAttribution.js'
+import { useGermanHints } from './utils/germanHints.js'
 
+
+const { showGerman, toggleGerman } = useGermanHints()
 const THEME_STORAGE_KEY = 'businessEnglishTheme'
 
 function getInitialTheme() {
@@ -495,6 +498,18 @@ function backToHome() {
       <p class="eyebrow">Business English</p>
       <h1>Deine persönliche Business-English-Lernplattform</h1>
       <p class="intro">Vokabular, Socialising, Telefonate und E-Mails für Studium, Praktikum und IT-Beruf.</p>
+
+      <div class="german-settings" role="group" aria-label="Deutsche Übersetzungen">
+        <button
+          type="button"
+          class="german-toggle"
+          data-german-toggle
+          :aria-pressed="showGerman"
+          @click="toggleGerman"
+        >
+          <span aria-hidden="true">🇩🇪</span> Deutsch: {{ showGerman ? 'An' : 'Aus' }}
+        </button>
+      </div>
 
       <div v-if="audio.hasPack.value" class="audio-settings" role="group" aria-label="Audio-Einstellungen">
         <button

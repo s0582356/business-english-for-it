@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import ChartFigure from '../ChartFigure.vue'
 import ChartSpeaking from '../ChartSpeaking.vue'
 import { validateFigureLibrary } from '../../utils/figureLibrary.js'
 import { figureData, figureDataV2, speakingData } from '../../utils/__tests__/figureTestHelpers.js'
+import { useGermanHints } from '../../utils/germanHints.js'
 
 const figureWith = (data = figureDataV2()) => validateFigureLibrary(data).figures[0]
 const mountSpeaking = (speaking = speakingData(), unlocked = true) => mount(ChartSpeaking, { props: { speaking, uid: 'u1', unlocked } })
@@ -11,6 +12,8 @@ const button = (wrapper, text) => wrapper.findAll('button').find((candidate) => 
 const SAMPLE_TEXT = 'Demo sentence 1 in English.'
 
 describe('ChartSpeaking: Lernablauf A bis D', () => {
+  beforeEach(() => { window.localStorage.clear(); useGermanHints().setShowGerman(true); window.localStorage.clear() })
+
   it('Phase A: Aufforderung zum eigenen Versuch, noch keine Beispielsaetze im DOM', () => {
     const wrapper = mountSpeaking(speakingData(), false)
     expect(wrapper.get('summary').text()).toBe('Diagramm auf Englisch beschreiben')
@@ -60,30 +63,29 @@ describe('ChartSpeaking: Lernablauf A bis D', () => {
     expect(mountSpeaking(speakingData(3), false).text()).toContain('Danach kannst du die Beispielsätze ansehen.')
   })
 
-  it('Phase B: der Button zeigt die Saetze in der gegebenen Reihenfolge, Uebersetzungen bleiben ausgeblendet (Phase C)', async () => {
+  it('Phase B: der Button zeigt die Saetze in der gegebenen Reihenfolge, Uebersetzungen folgen dem zentralen Schalter (Standard An)', async () => {
     const wrapper = mountSpeaking()
     await button(wrapper, 'Beispielsätze anzeigen').trigger('click')
     const items = wrapper.findAll('ol > li')
     expect(items).toHaveLength(5)
     items.forEach((item, index) => expect(item.get('.chart-speaking-en').text()).toBe(`Demo sentence ${index + 1} in English.`))
     expect(items.map((item) => item.get('.chart-speaking-role').text())).toEqual(['Diagramm vorstellen', 'Ausgangslage', 'Entwicklung', 'Zahlen und Vergleiche', 'Kernaussage'])
-    expect(wrapper.text()).not.toContain('Demo-Satz 1')
-    expect(wrapper.text()).not.toContain('Demo-Erklärung 1')
-    expect(wrapper.find('.chart-speaking-de').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Demo-Satz 1')
+    expect(wrapper.text()).toContain('Demo-Erklärung 1')
     expect(wrapper.get('.chart-speaking-en').attributes('lang')).toBe('en')
   })
 
-  it('Phase C: Uebersetzung und Erklaerung lassen sich optional ein- und ausblenden', async () => {
+  it('Phase C: die Uebersetzung folgt dem zentralen Schalter, die Erklaerung bleibt sichtbar', async () => {
     const wrapper = mountSpeaking()
     await button(wrapper, 'Beispielsätze anzeigen').trigger('click')
-    const toggle = wrapper.get('input[type="checkbox"]')
-    expect(toggle.element.checked).toBe(false)
-    await toggle.setValue(true)
+    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
     expect(wrapper.findAll('.chart-speaking-de').map((node) => node.text())).toEqual([1, 2, 3, 4, 5].map((n) => `Demo-Satz ${n} auf Deutsch.`))
     expect(wrapper.findAll('.chart-speaking-note')).toHaveLength(5)
     expect(wrapper.get('.chart-speaking-de').attributes('lang')).toBe('de')
-    await toggle.setValue(false)
+    useGermanHints().setShowGerman(false)
+    await wrapper.vm.$nextTick()
     expect(wrapper.find('.chart-speaking-de').exists()).toBe(false)
+    expect(wrapper.findAll('.chart-speaking-note')).toHaveLength(5)
   })
 
   it('Phase D: Hinweis zum erneuten Sprechen erscheint erst nach den Beispielsaetzen; keine Aufnahme/Bewertung versprochen', async () => {
@@ -99,11 +101,9 @@ describe('ChartSpeaking: Lernablauf A bis D', () => {
   it('"Beispielsaetze ausblenden" blendet alles wieder aus (auch die Uebersetzungen)', async () => {
     const wrapper = mountSpeaking()
     await button(wrapper, 'Beispielsätze anzeigen').trigger('click')
-    await wrapper.get('input[type="checkbox"]').setValue(true)
     await button(wrapper, 'Beispielsätze ausblenden').trigger('click')
     expect(wrapper.find('ol').exists()).toBe(false)
-    await button(wrapper, 'Beispielsätze anzeigen').trigger('click')
-    expect(wrapper.get('input[type="checkbox"]').element.checked).toBe(false)
+    expect(wrapper.find('.chart-speaking-de').exists()).toBe(false)
   })
 
   it('die Button-Beschriftung nennt die tatsaechliche Anzahl und die Bedienelemente sind beschriftet und verknuepft', async () => {
@@ -113,7 +113,6 @@ describe('ChartSpeaking: Lernablauf A bis D', () => {
     await show.trigger('click')
     const list = wrapper.get('ol')
     expect(button(wrapper, 'ausblenden').attributes('aria-controls')).toBe(list.attributes('id'))
-    expect(wrapper.get('label').text()).toContain('Deutsche Übersetzungen und Erklärungen anzeigen')
   })
 
   it('gibt Text aus den Daten nur als Text aus (kein HTML)', async () => {
@@ -122,7 +121,6 @@ describe('ChartSpeaking: Lernablauf A bis D', () => {
     speaking.sentences[0].de = '<script>window.__pwnedSpeaking=1</script>'
     const wrapper = mountSpeaking(speaking)
     await button(wrapper, 'Beispielsätze anzeigen').trigger('click')
-    await wrapper.get('input[type="checkbox"]').setValue(true)
     expect(wrapper.find('img').exists()).toBe(false)
     expect(wrapper.find('script').exists()).toBe(false)
     expect(wrapper.get('.chart-speaking-en').text()).toBe('<img src=x onerror="window.__pwnedSpeaking=1">')
@@ -133,7 +131,6 @@ describe('ChartSpeaking: Lernablauf A bis D', () => {
     window.localStorage.clear(); window.sessionStorage.clear()
     const wrapper = mountSpeaking()
     await button(wrapper, 'Beispielsätze anzeigen').trigger('click')
-    await wrapper.get('input[type="checkbox"]').setValue(true)
     expect(window.localStorage.length).toBe(0)
     expect(window.sessionStorage.length).toBe(0)
   })

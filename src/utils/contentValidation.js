@@ -50,6 +50,41 @@ function validateMemoryHint(memoryHint, index) {
   }
 }
 
+
+// Optionale deutsche Verstaendnishilfen (DE-184): "de": { prompt?, answer?, steps? }. Reine Anzeige-Texte; sie
+// fliessen weder in Loesung, Audio-Sprechtext noch in Revisionen ein. Fehlt das Feld, bleibt das Item
+// exakt wie bisher (der Schluessel "de" wird dann gar nicht erst angelegt).
+const MAX_DE_LENGTH = 1500
+
+function validateGermanHints(item, index, stepIds = null) {
+  const raw = item.de
+  if (raw === undefined || raw === null) return null
+  const label = `Item ${index + 1}: "de"`
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`${label} muss ein Objekt sein, falls angegeben.`)
+  const de = {}
+  for (const field of ['prompt', 'answer']) {
+    if (raw[field] === undefined) continue
+    if (!isNonEmptyString(raw[field]) || raw[field].length > MAX_DE_LENGTH) throw new Error(`${label}.${field} muss ein Text bis ${MAX_DE_LENGTH} Zeichen sein.`)
+    de[field] = raw[field].trim()
+  }
+  if (raw.steps !== undefined) {
+    if (!stepIds) throw new Error(`${label}.steps ist nur bei Reihenfolge-Aufgaben erlaubt.`)
+    if (!raw.steps || typeof raw.steps !== 'object' || Array.isArray(raw.steps)) throw new Error(`${label}.steps muss ein Objekt sein.`)
+    const steps = {}
+    for (const [stepId, text] of Object.entries(raw.steps)) {
+      if (!stepIds.includes(stepId) || !isNonEmptyString(text) || text.length > MAX_DE_LENGTH) throw new Error(`${label}.steps enthält einen ungültigen Eintrag.`)
+      steps[stepId] = text.trim()
+    }
+    de.steps = steps
+  }
+  return Object.keys(de).length > 0 ? de : null
+}
+
+function withGerman(result, item, index, stepIds) {
+  const de = validateGermanHints(item, index, stepIds)
+  return de ? { ...result, de } : result
+}
+
 function validateChoiceItem(item, index) {
   if (!isNonEmptyString(item.prompt)) {
     throw new Error(`Item ${index + 1} (choice): "prompt" fehlt oder ist ungültig.`)
@@ -67,7 +102,7 @@ function validateChoiceItem(item, index) {
     throw new Error(`Item ${index + 1} (choice): "explanation" fehlt oder ist ungültig.`)
   }
 
-  return {
+  return withGerman({
     id: isNonEmptyString(item.id) ? item.id : `choice-${index + 1}`,
     type: 'choice',
     intent: item.intent ?? null,
@@ -77,7 +112,7 @@ function validateChoiceItem(item, index) {
     correctAnswer: item.correctAnswer,
     explanation: item.explanation,
     memoryHint: validateMemoryHint(item.memoryHint, index),
-  }
+  }, item, index, null)
 }
 
 function validateOrderedItem(item, index) {
@@ -121,7 +156,7 @@ function validateOrderedItem(item, index) {
     stepFeedback = { ...item.stepFeedback }
   }
 
-  return {
+  return withGerman({
     id: isNonEmptyString(item.id) ? item.id : `ordered-${index + 1}`,
     type: 'ordered',
     intent: item.intent ?? null,
@@ -131,14 +166,14 @@ function validateOrderedItem(item, index) {
     correctOrder: [...item.correctOrder],
     explanation: isNonEmptyString(item.explanation) ? item.explanation : null,
     stepFeedback,
-  }
+  }, item, index, stepIds)
 }
 
 function validateGapItem(item, index) {
   if (!isNonEmptyString(item.prompt)) throw new Error(`Item ${index + 1} (gap): "prompt" fehlt oder ist ungültig.`)
   if (!Array.isArray(item.acceptedAnswers) || item.acceptedAnswers.length === 0 || !item.acceptedAnswers.every(isNonEmptyString)) throw new Error(`Item ${index + 1} (gap): "acceptedAnswers" muss mindestens einen nicht-leeren Text enthalten.`)
   if (!isNonEmptyString(item.explanation)) throw new Error(`Item ${index + 1} (gap): "explanation" fehlt oder ist ungültig.`)
-  return { id: isNonEmptyString(item.id) ? item.id : `gap-${index + 1}`, type: 'gap', intent: item.intent ?? null, category: item.category ?? null, prompt: item.prompt, acceptedAnswers: [...item.acceptedAnswers], explanation: item.explanation, memoryHint: validateMemoryHint(item.memoryHint, index) }
+  return withGerman({ id: isNonEmptyString(item.id) ? item.id : `gap-${index + 1}`, type: 'gap', intent: item.intent ?? null, category: item.category ?? null, prompt: item.prompt, acceptedAnswers: [...item.acceptedAnswers], explanation: item.explanation, memoryHint: validateMemoryHint(item.memoryHint, index) }, item, index, null)
 }
 
 export function validateItem(item, index) {

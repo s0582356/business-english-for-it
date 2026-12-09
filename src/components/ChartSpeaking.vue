@@ -8,6 +8,7 @@
 // tatsaechlich abgegebenen Antwort (richtig oder falsch) freigegeben (Prop "unlocked", von App.vue aus dem Antwortablauf
 // abgeleitet). Vorher stehen sie weder im DOM noch sind sie ueber den Button erreichbar.
 import { computed, ref } from 'vue'
+import { useGermanHints } from '../utils/germanHints.js'
 
 const props = defineProps({
   speaking: { type: Object, required: true },
@@ -25,7 +26,7 @@ const ROLE_LABELS = {
 }
 
 const showSamples = ref(false)
-const showGerman = ref(false)
+const { showGerman } = useGermanHints() // zentraler Schalter "Deutsch: An/Aus" (DE-184)
 const listId = computed(() => `${props.uid}-samples`)
 const hintId = computed(() => `${props.uid}-locked`)
 // Auch wenn "unlocked" wieder auf false faellt, werden die Saetze sofort ausgeblendet.
@@ -53,15 +54,12 @@ function onToggle(event) {
           <li v-for="sentence in speaking.sentences" :key="sentence.sentenceId">
             <span class="chart-speaking-role">{{ ROLE_LABELS[sentence.role] }}</span>
             <span class="chart-speaking-en" lang="en">{{ sentence.en }}</span>
-            <template v-if="showGerman">
-              <span class="chart-speaking-de" lang="de">{{ sentence.de }}</span>
-              <span class="chart-speaking-note" lang="de">{{ sentence.note }}</span>
-            </template>
+            <span v-if="showGerman" class="chart-speaking-de" lang="de">{{ sentence.de }}</span>
+            <span class="chart-speaking-note" lang="de">{{ sentence.note }}</span>
           </li>
         </ol>
         <div class="chart-speaking-actions">
-          <label class="chart-speaking-toggle"><input v-model="showGerman" type="checkbox" /> Deutsche Übersetzungen und Erklärungen anzeigen</label>
-          <button type="button" class="chart-speaking-button chart-speaking-secondary" :aria-controls="listId" aria-expanded="true" @click="showSamples = false; showGerman = false">Beispielsätze ausblenden</button>
+          <button type="button" class="chart-speaking-button chart-speaking-secondary" :aria-controls="listId" aria-expanded="true" @click="showSamples = false">Beispielsätze ausblenden</button>
         </div>
         <p class="chart-speaking-hint"><strong>Erneut sprechen:</strong> Versuche jetzt, das Diagramm erneut ohne Hilfe zu beschreiben.</p>
       </template>

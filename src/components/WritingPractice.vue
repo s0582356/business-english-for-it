@@ -1,4 +1,5 @@
 <script setup>
+import GermanHint from './GermanHint.vue'
 // Schlanke Schreibuebung: Originalaufgabe, freies Textfeld, Wortzaehler, Selbst-Checkliste.
 // Keine automatische Bewertung und keine KI. Der Text wird revisionsgebunden gespeichert; Haken bleiben im Speicher (App.vue).
 // Ereignis "update": Teiländerung { text } oder { checks: { [index]: boolean } }.
@@ -37,6 +38,7 @@ function toggleCheck(index, value) {
       <p class="eyebrow">Schreibübung · {{ unit.source }}</p>
       <h2>{{ unit.title }}</h2>
       <p class="practice-instruction" lang="en">{{ unit.instruction }}</p>
+      <GermanHint :text="unit.de?.instruction" />
     </div>
 
     <div class="question-card practice-question">

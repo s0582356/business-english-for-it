@@ -1,4 +1,5 @@
 <script setup>
+import GermanHint from './GermanHint.vue'
 import { computed, ref, watch } from 'vue'
 import AudioButton from './AudioButton.vue'
 import { useItemAudio } from '../utils/useItemAudio.js'
@@ -210,7 +211,7 @@ function choose(status) {
       <h3>Musterlösungen</h3>
       <p class="explanation" lang="de">Mehrere Formulierungen sind richtig.</p>
       <ul class="coach-model-answers">
-        <li v-for="model in step.modelAnswers" :key="model" lang="en">{{ model }}</li>
+        <li v-for="(model, modelIndex) in step.modelAnswers" :key="model"><span lang="en">{{ model }}</span><GermanHint :text="step.de?.modelAnswers?.[modelIndex]" /></li>
       </ul>
       <div v-if="canPlaySolution" class="coach-example-audio">
         <AudioButton label="Musterlösung anhören" show-label @play="playSolution()" />
@@ -263,7 +264,7 @@ function choose(status) {
 
       <h3>Musterlösung</h3>
       <ul class="coach-model-answers">
-        <li v-for="model in step.modelAnswers" :key="model" lang="en">{{ model }}</li>
+        <li v-for="(model, modelIndex) in step.modelAnswers" :key="model"><span lang="en">{{ model }}</span><GermanHint :text="step.de?.modelAnswers?.[modelIndex]" /></li>
       </ul>
       <div v-if="canPlaySolution" class="coach-example-audio">
         <AudioButton label="Musterlösung anhören" show-label @play="playSolution()" />

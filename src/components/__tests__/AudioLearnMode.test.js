@@ -336,3 +336,37 @@ describe('Audio-Lernmodus: Startseiten-Kachel', () => {
     expect(wrapper.emitted('request-import')).toHaveLength(1)
   })
 })
+
+describe('Audio-Lernmodus: deutsche Anzeige (DE-184) - nur Text, nach Phase getrennt, gemeinsamer Schalter', () => {
+  const withGerman = () => {
+    const entry = quizEntry('email-writing', ['e1', 'e2'])
+    const [first] = entry.library.lessons[0].scenarios[0].items
+    first.de = { prompt: 'Frage eins auf Deutsch?', answer: 'Antwort eins auf Deutsch.' }
+    return { 'email-writing': entry }
+  }
+  it('Frage-Phase zeigt nur die deutsche Frage, die Antwortuebersetzung erscheint erst in der Antwortphase', async () => {
+    const { wrapper, source } = mountLearn({ libraries: withGerman() })
+    await open(wrapper, 'email-writing')
+    await wrapper.get('.learn-play').trigger('click')
+    expect(wrapper.text()).toContain('Frage eins auf Deutsch?')
+    expect(wrapper.text()).not.toContain('Antwort eins auf Deutsch.')
+    await source.finish()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(wrapper.text()).toContain('Antwort eins auf Deutsch.')
+    expect(source.spoken).toEqual(['question:e1', 'answer:e1']) // nur Aufnahmen, nie Deutsch gesprochen
+  })
+  it('Schalter in den Einstellungen und Kopfzeilen-Schalter sind derselbe Wert', async () => {
+    window.localStorage.removeItem('businessEnglishTranslations:v1')
+    const { wrapper } = mountLearn({ libraries: withGerman() })
+    await open(wrapper, 'email-writing')
+    expect(wrapper.text()).toContain('Frage eins auf Deutsch?')
+    await wrapper.get('.learn-gear').trigger('click')
+    await wrapper.get('[data-learn-german]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-learn-german]').attributes('aria-checked')).toBe('false')
+    expect(JSON.parse(window.localStorage.getItem('businessEnglishTranslations:v1'))).toEqual({ schemaVersion: 1, showGerman: false })
+    expect(wrapper.find('[data-de-hint]').exists()).toBe(false)
+    await wrapper.get('[data-learn-german]').trigger('click') // wieder An (gemeinsamer Zustand fuer folgende Tests)
+    expect(wrapper.find('[data-de-hint]').exists()).toBe(true)
+  })
+})

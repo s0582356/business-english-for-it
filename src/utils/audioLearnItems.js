@@ -9,6 +9,7 @@
 
 import { getSpokenTexts } from './audioText.js'
 import { SPEAKING_CATEGORIES, speakingAudioItem } from './speakingLibrary.js'
+import { earlyPromptGerman, lateGermanParts } from './germanHints.js'
 
 const QUIZ_AREAS = Object.freeze([
   { id: 'telephoning', icon: '📞', title: 'Business Telephoning' },
@@ -25,9 +26,42 @@ function splitLines(text) {
   return typeof text === 'string' && text.includes('\n') ? text.split('\n') : null
 }
 
+
+// Deutsche Anzeigetexte (DE-184), reine Anzeige - nie Teil von Frage-/Antwort-Audio. Frage-Phase: nur der unkritische
+// Aufgabentext; Antwort-Phase: Loesungsuebersetzung (Zeilen getrennt durch \n).
+function quizGerman(item) {
+  if (item?.type === 'produce') {
+    const model = item.de?.modelAnswers?.[0]
+    return model ? { question: null, answer: model } : null
+  }
+  if (!item?.de) return null
+  const late = lateGermanParts(item)
+  let answer = null
+  if (item.type === 'ordered') {
+    const lines = late.steps ? item.correctOrder.map((id) => late.steps[id]) : []
+    if (lines.length === item.correctOrder.length && lines.every(Boolean)) answer = lines.join('\n')
+  } else {
+    answer = late.answer
+  }
+  const parts = [late.prompt, answer].filter(Boolean)
+  const question = earlyPromptGerman(item)
+  return question || parts.length ? { question: question ?? null, answer: parts.length ? parts.join('\n') : null } : null
+}
+
+// Easy Speaking: bei easy_speaking steht "Frage – Antwort" in einem Text; er wird an der ersten Trennung geteilt.
+function speakingGerman(exercise) {
+  const text = exercise.translationDe
+  if (typeof text !== 'string' || text === '') return null
+  if (exercise.category === 'easy_speaking') {
+    const at = text.indexOf(' – ')
+    if (at > 0) return { question: text.slice(0, at), answer: text.slice(at + 3) }
+  }
+  return exercise.turns ? null : { question: null, answer: text }
+}
+
 function quizCandidate(item, context) {
   const { question, solution } = getSpokenTexts(item)
-  return { key: `${item.areaId}:${item.itemId ?? item.id}`, context, question, answer: solution, answerLines: splitLines(solution), german: null, audioItem: item }
+  return { key: `${item.areaId}:${item.itemId ?? item.id}`, context, question, answer: solution, answerLines: splitLines(solution), german: quizGerman(item), audioItem: item }
 }
 
 function quizCandidates(library) {
@@ -60,7 +94,7 @@ function speakingCandidates(library, categoryId) {
       question: exercise.prompt,
       answer: lines ? lines.map((line) => line.text).join(' ') : exercise.modelAnswer,
       answerLines: lines,
-      german: exercise.translationDe ?? null,
+      german: speakingGerman(exercise),
       audioItem: speakingAudioItem(exercise, library.areaId),
     }
   })

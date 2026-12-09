@@ -100,6 +100,41 @@ function validateModelAnswer(raw, where) {
   return modelAnswer
 }
 
+
+// Optionale deutsche Verstaendnishilfen (DE-184), nur Anzeige: Frage ("de": { text, reference }), Einheit
+// ("de": { instruction, glossary }). Gehoeren NICHT zur Inhaltsidentitaet (unitRevision): gespeicherte Antworten
+// und Schreibentwuerfe bleiben beim Upgrade erhalten.
+function validateGermanQuestion(raw, where, hasReference) {
+  if (raw === undefined || raw === null) return null
+  const label = `${where} / de`
+  if (typeof raw !== 'object' || Array.isArray(raw)) fail(`${label}: muss ein Objekt sein.`)
+  const de = {}
+  if (raw.text !== undefined) de.text = requireText(raw.text, label, 'text', PRACTICE_LIMITS.textLength)
+  if (raw.reference !== undefined) {
+    if (!hasReference) fail(`${label}: "reference" ist nur bei Fragen mit Musterlösung erlaubt.`)
+    de.reference = requireText(raw.reference, label, 'reference', PRACTICE_LIMITS.referenceLength)
+  }
+  return Object.keys(de).length > 0 ? de : null
+}
+
+function validateGermanUnit(raw, label) {
+  if (raw === undefined || raw === null) return null
+  const where = `${label} / de`
+  if (typeof raw !== 'object' || Array.isArray(raw)) fail(`${where}: muss ein Objekt sein.`)
+  const de = {}
+  if (raw.instruction !== undefined) de.instruction = requireText(raw.instruction, where, 'instruction', PRACTICE_LIMITS.textLength)
+  if (raw.glossary !== undefined) {
+    if (!raw.glossary || typeof raw.glossary !== 'object' || Array.isArray(raw.glossary)) fail(`${where}: "glossary" muss ein Objekt sein.`)
+    const glossary = {}
+    for (const [term, gloss] of Object.entries(raw.glossary)) {
+      requireText(term, where, 'glossary.term', PRACTICE_LIMITS.vocabularyTermLength)
+      glossary[term] = requireText(gloss, where, 'glossary.de', PRACTICE_LIMITS.vocabularyGlossLength)
+    }
+    if (Object.keys(glossary).length > 0) de.glossary = glossary
+  }
+  return Object.keys(de).length > 0 ? de : null
+}
+
 function validateListening(raw, label, base) {
   if (!Array.isArray(raw.questions) || raw.questions.length < 1 || raw.questions.length > PRACTICE_LIMITS.questions) {
     fail(`${label}: "questions" muss 1 bis ${PRACTICE_LIMITS.questions} Einträge enthalten.`)
@@ -113,6 +148,8 @@ function validateListening(raw, label, base) {
     seen.add(questionId)
     const question = { questionId, text: requireText(entry.text, where, 'text', PRACTICE_LIMITS.textLength) }
     if (entry.reference !== undefined) question.reference = requireText(entry.reference, where, 'reference', PRACTICE_LIMITS.referenceLength)
+    const questionDe = validateGermanQuestion(entry.de, where, entry.reference !== undefined)
+    if (questionDe) question.de = questionDe
     if (entry.modelAnswer !== undefined) question.modelAnswer = validateModelAnswer(entry.modelAnswer, where)
     return question
   })
@@ -170,6 +207,8 @@ export function validatePracticeLibrary(data) {
       source: requireText(raw.source, label, 'source', PRACTICE_LIMITS.textLength),
     }
     const unit = raw.kind === 'listening' ? validateListening(raw, label, base) : validateWriting(raw, label, base)
+    const unitDe = validateGermanUnit(raw.de, label)
+    if (unitDe) unit.de = unitDe
     return { ...unit, revision: unitRevision(unit) }
   })
   return { type: PRACTICE_LIBRARY_TYPE, schemaVersion: data.schemaVersion, libraryId, libraryVersion: data.libraryVersion, areaId, units }
@@ -183,8 +222,8 @@ export function validatePracticeLibrary(data) {
 // einen anderen Schluessel, und kein Zustand kann einer anderen Uebung zugeordnet werden; unveraenderte Einheiten
 // behalten ihre Antworten bei Reimport und Upgrade.
 function unitRevision(unit) {
-  const { keySource, questions, ...rest } = unit
-  const identity = questions ? { ...rest, questions: questions.map(({ reference, modelAnswer, ...question }) => question) } : rest
+  const { keySource, questions, de: _german, ...rest } = unit
+  const identity = questions ? { ...rest, questions: questions.map(({ reference, modelAnswer, de: _questionGerman, ...question }) => question) } : rest
   return sha256HexSync(new TextEncoder().encode(JSON.stringify(identity))).slice(0, 24)
 }
 

@@ -74,7 +74,7 @@ describe('Sprechhilfe erst nach tatsaechlich abgegebener Antwort', () => {
     expect(wrapper.find('.chart-speaking-list').exists()).toBe(false)
   })
 
-  it('richtige Antwort (Choice) schaltet frei; die Saetze erscheinen erst nach dem Klick, Deutsch bleibt aus', async () => {
+  it('richtige Antwort (Choice) schaltet frei; die Saetze erscheinen erst nach dem Klick, Deutsch folgt dem zentralen Schalter (Standard An)', async () => {
     const wrapper = await startApp()
     await openSpeaking(wrapper)
     await answer(wrapper, 'Yes')
@@ -84,7 +84,7 @@ describe('Sprechhilfe erst nach tatsaechlich abgegebener Antwort', () => {
     expect(wrapper.html()).not.toMatch(DEMO)
     await showButton(wrapper).trigger('click')
     expect(wrapper.findAll('.chart-speaking-list li')).toHaveLength(5)
-    expect(wrapper.find('.chart-speaking-de').exists()).toBe(false)
+    expect(wrapper.find('.chart-speaking-de').exists()).toBe(true)
     expect(wrapper.get('.chart-speaking-hint:last-of-type, .chart-speaking-body').text()).toContain('Versuche jetzt, das Diagramm erneut ohne Hilfe zu beschreiben.')
   })
 

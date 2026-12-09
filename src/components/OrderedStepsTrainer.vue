@@ -1,6 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import AudioButton from './AudioButton.vue'
+import GermanHint from './GermanHint.vue'
+import { earlyPromptGerman, lateGermanParts, useGermanHints } from '../utils/germanHints.js'
 import { useItemAudio } from '../utils/useItemAudio.js'
 
 // Fachneutrale Ordered-Steps-Komponente: nimmt beliebige Schritte + Ziel-
@@ -105,6 +107,11 @@ const misplacedStepFeedback = computed(() => {
     .map(({ id }) => ({ step: stepById.value[id], text: props.item.stepFeedback[id] }))
 })
 
+const { showGerman } = useGermanHints()
+const earlyGerman = computed(() => earlyPromptGerman(props.item))
+const lateGerman = computed(() => lateGermanParts(props.item))
+const germanSteps = computed(() => (lateGerman.value.steps ? props.item.correctOrder.map((id) => lateGerman.value.steps[id]).filter(Boolean) : []))
+
 function nextItem() {
   if (props.isLastItem) {
     emit('finish')
@@ -126,6 +133,7 @@ function nextItem() {
       <h2>{{ item.prompt }}</h2>
       <AudioButton v-if="canPlayQuestion" label="Frage anhören" @play="playQuestion" />
     </div>
+    <GermanHint class="de-hint--prompt" :text="earlyGerman" />
 
     <ol class="process-steps">
       <li v-for="(id, index) in order" :key="id" class="process-step" :class="stepClass(id, index)">
@@ -168,6 +176,14 @@ function nextItem() {
             <li v-for="step in correctOrderSteps" :key="step.id">{{ step.label }}</li>
           </ol>
         </div>
+      </template>
+
+      <GermanHint class="de-hint--answer" :text="lateGerman.prompt" label="Aufgabe auf Deutsch:" />
+      <template v-if="showGerman && germanSteps.length">
+        <GermanHint class="de-hint--answer" text="Richtige Reihenfolge auf Deutsch:" />
+        <ol class="de-hint-list" data-de-steps>
+          <li v-for="(text, position) in germanSteps" :key="position"><GermanHint :text="`${position + 1}. ${text}`" /></li>
+        </ol>
       </template>
 
       <div v-for="entry in misplacedStepFeedback" :key="entry.step.id" class="explanation">

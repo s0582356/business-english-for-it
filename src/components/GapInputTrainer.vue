@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { isAcceptedGapAnswer } from '../utils/gapAnswer.js'
 import AudioButton from './AudioButton.vue'
+import GermanHint from './GermanHint.vue'
 import { useItemAudio } from '../utils/useItemAudio.js'
 
 const props = defineProps({ item: { type: Object, required: true }, isLastItem: { type: Boolean, required: true } })
@@ -43,6 +44,7 @@ function nextItem() {
       <p v-if="isCorrect" class="feedback-correct"><span aria-hidden="true">✓</span> Richtig.</p>
       <p v-else class="feedback-wrong"><span aria-hidden="true">✗</span> Nicht ganz.</p>
       <p v-if="!isCorrect" class="gap-model-answer">Mögliche Lösung: <strong>{{ item.acceptedAnswers[0] }}</strong></p>
+      <GermanHint class="de-hint--answer" :text="item.de?.answer" label="Deutsch:" />
       <p class="explanation">{{ item.explanation }}</p>
       <div v-if="item.memoryHint" class="memory-hint">
         <button class="memory-hint-toggle" type="button" :aria-expanded="isMemoryHintOpen" :aria-controls="`memory-hint-content-${item.id}`" @click="isMemoryHintOpen = !isMemoryHintOpen"><span>💡 So merkst du dir das</span><span class="memory-hint-icon" aria-hidden="true">{{ isMemoryHintOpen ? '−' : '+' }}</span></button>

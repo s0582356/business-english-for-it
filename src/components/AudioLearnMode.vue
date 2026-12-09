@@ -5,6 +5,8 @@
 // Gesprochen werden nur vorproduzierte Aufnahmen aus dem lokal geladenen Audio-Pack. Aufgaben ohne passende Frage- UND Antwort-Aufnahme
 // werden uebersprungen und gezaehlt. Hauptbildschirm: Start/Pause, Vor/Zurueck, Fortschritt, Zahnrad; alles Weitere im Einstellungsmenue.
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import GermanHint from './GermanHint.vue'
+import { useGermanHints } from '../utils/germanHints.js'
 import { AUDIO_CONTROLLER_KEY } from '../utils/audioController.js'
 import { NO_AUDIO_AREAS, buildRubrics, resolveRubricItems } from '../utils/audioLearnItems.js'
 import { LEARN_STATUS, createAudioLearnPlayer } from '../utils/audioLearnPlayer.js'
@@ -31,6 +33,7 @@ const resolved = reactive({}) // rubricId -> { items, skipped } (nach dem Aufloe
 const loading = ref(true)
 const selectedId = ref(saved.rubricId)
 const audioOn = computed(() => (audio ? audio.audioEnabled.value : true))
+const { showGerman, toggleGerman } = useGermanHints()
 const hasPack = computed(() => (audio ? audio.hasPack.value : true))
 
 async function resolveAll() {
@@ -251,6 +254,7 @@ onBeforeUnmount(() => {
         <article class="learn-card learn-question" aria-label="Frage">
           <p class="learn-label">Frage</p>
           <p class="learn-text" lang="en" data-learn-question>{{ item.question }}</p>
+          <GermanHint class="de-hint--learn" :text="item.german?.question" />
         </article>
         <article class="learn-card learn-answer" :class="{ 'learn-answer-hidden': !answerVisible }" aria-label="Musterantwort">
           <p class="learn-label">Musterantwort</p>
@@ -259,9 +263,11 @@ onBeforeUnmount(() => {
               <li v-for="(line, position) in item.answerLines" :key="position">
                 <span v-if="line.speaker" class="learn-speaker">{{ line.speaker }}</span>
                 <span class="learn-text" lang="en">{{ line.text ?? line }}</span>
+                <GermanHint class="de-hint--learn" :text="line.de" />
               </li>
             </ul>
             <p v-else class="learn-text" lang="en" data-learn-answer>{{ item.answer }}</p>
+            <GermanHint class="de-hint--learn" :text="item.german?.answer" />
           </template>
           <p v-else class="learn-placeholder" aria-hidden="true">…</p>
         </article>
@@ -316,6 +322,10 @@ onBeforeUnmount(() => {
           <button type="button" role="switch" class="learn-switch" :aria-checked="settings.showText" @click="toggleText">
             <span class="learn-switch-track" aria-hidden="true"><span class="learn-switch-thumb" /></span>
             <span>Fragen und Antworten als Text zeigen</span>
+          </button>
+          <button type="button" role="switch" class="learn-switch" data-learn-german :aria-checked="showGerman" @click="toggleGerman">
+            <span class="learn-switch-track" aria-hidden="true"><span class="learn-switch-thumb" /></span>
+            <span>Deutsche Übersetzung anzeigen (nur Text, keine Sprachausgabe)</span>
           </button>
           <button type="button" role="switch" class="learn-switch" :aria-checked="settings.keepScreenOn" @click="toggleKeepScreen">
             <span class="learn-switch-track" aria-hidden="true"><span class="learn-switch-thumb" /></span>

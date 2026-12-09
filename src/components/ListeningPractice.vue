@@ -8,6 +8,8 @@
 // offiziell geprueftes Loesungsschluessel) und nennt Quelle, Audiozeitbereich und Unsicherheiten. Das Auf- und Zuklappen
 // beruehrt die eigene Antwort nicht (sie liegt revisionsgebunden in App.vue).
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import GermanHint from './GermanHint.vue'
+import { useGermanHints } from '../utils/germanHints.js'
 import { allModelAnswersVerified, answerKey, formatAudioTime, hasVerifiedKey } from '../utils/practiceLibrary.js'
 
 const MODEL_NOTICES = {
@@ -25,6 +27,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['back', 'answer'])
 
+const { showGerman } = useGermanHints()
 const audioEl = ref(null)
 const current = ref(0)
 const revealed = ref({}) // questionId -> true (nur wenn ein eigener Antwortversuch vorliegt)
@@ -190,6 +193,7 @@ function rewind(seconds = 10) {
       <p class="eyebrow">Hörverstehen · {{ unit.source }}</p>
       <h2>{{ unit.title }}</h2>
       <p class="practice-instruction" lang="en">{{ unit.instruction }}</p>
+      <GermanHint :text="unit.de?.instruction" />
       <!-- Zwei getrennte Konzepte: der verifizierte Loesungsschluessel (nur reference + keySource, hasVerifiedKey) und die
            Lernmusterantwort (modelAnswer). Auch lauter "verified"-Lernmusterantworten ersetzen den Schluessel nie. -->
       <p class="practice-badge" :class="{ 'practice-badge-verified': verified }" role="note">
@@ -231,6 +235,7 @@ function rewind(seconds = 10) {
     <div class="question-card practice-question">
       <p class="eyebrow">Frage {{ current + 1 }} von {{ questions.length }} · {{ isDone(question) ? 'bearbeitet' : 'offen' }}</p>
       <h3 class="practice-question-text" lang="en">{{ question.text }}</h3>
+      <GermanHint class="de-hint--prompt" :text="question.de?.text" />
       <label class="practice-label" :for="`answer-${unit.unitId}-${question.questionId}`">Deine Antwort auf Englisch</label>
       <textarea :id="`answer-${unit.unitId}-${question.questionId}`" v-model="text" class="practice-textarea" lang="en" rows="4" maxlength="2000" spellcheck="false" />
       <div class="practice-nav">
@@ -246,12 +251,14 @@ function rewind(seconds = 10) {
           <p class="practice-badge" role="note">{{ MODEL_NOTICES[modelAnswer.status] }}</p>
           <h4>Englisch – Musterantwort</h4>
           <p class="practice-solution-en" lang="en">{{ modelAnswer.en }}</p>
-          <h4>Deutsch – Übersetzung</h4>
-          <p lang="de">{{ modelAnswer.de }}</p>
+          <template v-if="showGerman">
+            <h4>Deutsch – Übersetzung</h4>
+            <p lang="de">{{ modelAnswer.de }}</p>
+          </template>
           <template v-if="modelAnswer.vocabulary.length">
             <h4>Wichtige Vokabeln und Formulierungen</h4>
             <dl class="practice-vocab">
-              <div v-for="entry in modelAnswer.vocabulary" :key="entry.term"><dt lang="en">{{ entry.term }}</dt><dd lang="de">{{ entry.de }}</dd></div>
+              <div v-for="entry in modelAnswer.vocabulary" :key="entry.term"><dt lang="en">{{ entry.term }}</dt><dd v-if="showGerman" lang="de">{{ entry.de }}</dd></div>
             </dl>
           </template>
           <template v-if="modelAnswer.audioRange">
@@ -278,7 +285,10 @@ function rewind(seconds = 10) {
           {{ revealed[question.questionId] ? 'Musterlösung ausblenden' : 'Musterlösung anzeigen' }}
         </button>
         <p v-if="!isDone(question)" class="practice-small">Schreibe zuerst deine eigene Antwort, dann kannst du die Musterlösung ansehen.</p>
-        <div v-else-if="revealed[question.questionId]" class="practice-reference" lang="en">{{ question.reference }}</div>
+        <template v-else-if="revealed[question.questionId]">
+          <div class="practice-reference" lang="en">{{ question.reference }}</div>
+          <GermanHint :text="question.de?.reference" label="Deutsch:" />
+        </template>
       </div>
     </div>
 
@@ -286,7 +296,7 @@ function rewind(seconds = 10) {
       <summary>Begriffe aus den Fragen wiederholen</summary>
       <p class="practice-small">Diese Begriffe stammen aus dem Arbeitsblatt. Kannst du jeden Begriff mit eigenen Worten erklären? Höre die passenden Stellen noch einmal.</p>
       <ul lang="en">
-        <li v-for="term in unit.terms" :key="term">{{ term }}</li>
+        <li v-for="term in unit.terms" :key="term">{{ term }}<span v-if="showGerman && unit.de?.glossary?.[term]" class="de-hint-inline" lang="de"> – {{ unit.de.glossary[term] }}</span></li>
       </ul>
     </details>
   </section>
