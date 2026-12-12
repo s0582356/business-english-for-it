@@ -102,6 +102,17 @@ function validateChoiceItem(item, index) {
     throw new Error(`Item ${index + 1} (choice): "explanation" fehlt oder ist ungültig.`)
   }
 
+  // Optional (EXT-008): kurze sichtbare Knopftexte, parallel zu "options". Auswertung, Audio und Loesungsanzeige
+  // bleiben beim vollstaendigen Satz in "options"/"correctAnswer". Aeltere Apps ignorieren das Feld.
+  let optionLabels
+  if (item.optionLabels !== undefined) {
+    const labels = item.optionLabels
+    if (!Array.isArray(labels) || labels.length !== item.options.length || !labels.every((label) => isNonEmptyString(label) && label.length <= 120) || new Set(labels).size !== labels.length) {
+      throw new Error(`Item ${index + 1} (choice): "optionLabels" muss zu "options" passen (gleiche Anzahl, eindeutige Texte bis 120 Zeichen).`)
+    }
+    optionLabels = [...labels]
+  }
+
   return withGerman({
     id: isNonEmptyString(item.id) ? item.id : `choice-${index + 1}`,
     type: 'choice',
@@ -109,6 +120,7 @@ function validateChoiceItem(item, index) {
     category: item.category ?? null,
     prompt: item.prompt,
     options: [...item.options],
+    ...(optionLabels ? { optionLabels } : {}),
     correctAnswer: item.correctAnswer,
     explanation: item.explanation,
     memoryHint: validateMemoryHint(item.memoryHint, index),

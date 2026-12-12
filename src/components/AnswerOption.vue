@@ -4,6 +4,11 @@ defineProps({
     type: String,
     required: true,
   },
+  // Optional: kurzer sichtbarer Text; gewaehlt/ausgewertet wird immer `option`.
+  label: {
+    type: String,
+    default: null,
+  },
   answerClass: {
     type: String,
     default: '',
@@ -25,6 +30,6 @@ const emit = defineEmits(['select'])
     :disabled="isDisabled"
     @click="emit('select', option)"
   >
-    {{ option }}
+    {{ label ?? option }}
   </button>
 </template>

@@ -45,6 +45,14 @@ watch(
   },
 )
 
+// Kompakte Knopftexte (optionLabels) nur anzeigen; die Antwort bleibt der vollstaendige Satz aus options.
+function labelFor(option) {
+  const labels = props.item.optionLabels
+  if (!labels) return null
+  const index = props.item.options.indexOf(option)
+  return index >= 0 ? labels[index] : null
+}
+
 function getAnswerClass(option) {
   if (!props.isAnswered) return ''
   if (option === props.item.correctAnswer) return 'answer-correct'
@@ -98,6 +106,7 @@ function toggleMemoryHint() {
         v-for="option in displayedOptions"
         :key="option"
         :option="option"
+        :label="labelFor(option)"
         :answer-class="getAnswerClass(option)"
         :is-disabled="isAnswered"
         @select="emit('select-answer', option)"
@@ -109,6 +118,7 @@ function toggleMemoryHint() {
 
       <p v-if="isCorrect" class="feedback-correct">
         <span aria-hidden="true">✓</span> Richtig.
+        <strong v-if="item.optionLabels" class="full-sentence">{{ item.correctAnswer }}</strong>
       </p>
       <p v-else class="feedback-wrong">
         <span aria-hidden="true">✗</span> Nicht ganz. Passender wäre:

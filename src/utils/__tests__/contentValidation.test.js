@@ -99,3 +99,16 @@ describe('validateContentPackage', () => {
     expect(() => validateContentPackage({ not: 'an array' })).toThrow(/Array/)
   })
 })
+
+describe('validateItem - choice optionLabels (EXT-008)', () => {
+  const base = { id: 'c1', type: 'choice', prompt: 'Complete: "A ___ b."', options: ['A x b.', 'A y b.'], correctAnswer: 'A x b.', explanation: 'Erklaerung.' }
+  it('uebernimmt passende optionLabels und laesst Items ohne das Feld unveraendert', () => {
+    expect(validateItem({ ...base, optionLabels: ['x', 'y'] }, 0).optionLabels).toEqual(['x', 'y'])
+    expect('optionLabels' in validateItem(base, 0)).toBe(false)
+  })
+  it('lehnt falsche Anzahl, Duplikate und leere Labels ab', () => {
+    expect(() => validateItem({ ...base, optionLabels: ['x'] }, 0)).toThrow(/optionLabels/)
+    expect(() => validateItem({ ...base, optionLabels: ['x', 'x'] }, 0)).toThrow(/optionLabels/)
+    expect(() => validateItem({ ...base, optionLabels: ['x', ' '] }, 0)).toThrow(/optionLabels/)
+  })
+})

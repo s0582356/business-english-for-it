@@ -85,3 +85,36 @@ describe('ChoiceCard - Auswertung', () => {
     expect(wrapper.emitted('next-item')).toBeFalsy()
   })
 })
+
+describe('ChoiceCard - kompakte Optionen (optionLabels)', () => {
+  const gap = {
+    ...item,
+    id: 'gap-1',
+    prompt: 'Complete the sentence: "Customer ___ is our main goal."',
+    options: ['Customer satisfy is our main goal.', 'Customer satisfaction is our main goal.', 'Customer satisfied is our main goal.', 'Customer satisfactory is our main goal.'],
+    optionLabels: ['satisfy', 'satisfaction', 'satisfied', 'satisfactory'],
+    correctAnswer: 'Customer satisfaction is our main goal.',
+  }
+
+  it('zeigt nur die kurzen Texte auf den Knoepfen, emittiert aber den vollstaendigen Satz', async () => {
+    const wrapper = mount(ChoiceCard, { props: { item: gap, selectedAnswer: null, isAnswered: false, isLastItem: false } })
+    const buttons = wrapper.findAll('.answer-button')
+    expect(buttons.map((b) => b.text()).sort()).toEqual([...gap.optionLabels].sort())
+    expect(wrapper.text()).not.toContain('Customer satisfy is our main goal.')
+    await buttons.find((b) => b.text() === 'satisfaction').trigger('click')
+    expect(wrapper.emitted('select-answer')[0]).toEqual([gap.correctAnswer])
+  })
+
+  it('zeigt nach der Antwort den vollstaendigen Loesungssatz (richtig und falsch)', () => {
+    const right = mount(ChoiceCard, { props: { item: gap, selectedAnswer: gap.correctAnswer, isAnswered: true, isLastItem: false } })
+    expect(right.find('.full-sentence').text()).toBe(gap.correctAnswer)
+    const wrong = mount(ChoiceCard, { props: { item: gap, selectedAnswer: gap.options[0], isAnswered: true, isLastItem: false } })
+    expect(wrong.find('.feedback-wrong strong').text()).toBe(gap.correctAnswer)
+  })
+
+  it('normale Auswahlaufgaben ohne optionLabels bleiben unveraendert (keine Satz-Zeile)', () => {
+    const wrapper = mount(ChoiceCard, { props: { item, selectedAnswer: item.correctAnswer, isAnswered: true, isLastItem: false } })
+    expect(wrapper.find('.full-sentence').exists()).toBe(false)
+    expect(wrapper.findAll('.answer-button').map((b) => b.text()).sort()).toEqual([...item.options].sort())
+  })
+})
